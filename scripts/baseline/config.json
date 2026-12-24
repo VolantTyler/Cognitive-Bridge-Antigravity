@@ -1,10 +1,15 @@
 {
-  "run_label": "baseline-gemini-2.5-flash-lite",
+  "run_label": "scoring-v2-gemini-2.5-flash-lite",
   "priceDate": "2026-12-24",
   "priceNote": "USD per 1,000,000 tokens. All prices checked against the OpenRouter models list on 2026-12-24. gemini-2.5-flash-lite stands in for google/gemini-2.5-flash, which OpenRouter no longer serves.",
   "baseUrl": "https://openrouter.ai/api/v1",
   "models": {
     "mirror": {
+      "id": "google/gemini-2.5-flash-lite",
+      "inputPerMillionUsd": 0.1,
+      "outputPerMillionUsd": 0.4
+    },
+    "scorer": {
       "id": "google/gemini-2.5-flash-lite",
       "inputPerMillionUsd": 0.1,
       "outputPerMillionUsd": 0.4
@@ -27,17 +32,19 @@
   },
   "temperature": {
     "mirror": 1,
+    "scorer": 0,
     "bot": 1,
     "persona": 0.8,
     "judge": 0
   },
   "maxOutputTokens": 4096,
   "reasoningEffort": "minimal",
+  "questionsPerInterview": 5,
   "interviewsPerPersona": 5,
   "spreadRepeats": 10,
   "hardStopUsd": 15,
   "paths": {
-    "results": "scripts/baseline/results/baseline.json",
+    "results": "scripts/baseline/results/scoring-v2.json",
     "ledger": "scripts/baseline/output/ledger.jsonl"
   }
 }

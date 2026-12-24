@@ -29,6 +29,8 @@ export interface GenerateRequest {
   config: {
     systemInstruction?: unknown;
     thinkingConfig?: { thinkingBudget: number };
+    temperature?: number;
+    responseMimeType?: string;
     abortSignal?: AbortSignal;
   };
 }
@@ -111,9 +113,14 @@ async function noteInterviewStarted(deps: ChatDeps, ctx: GuardContext) {
 function generationConfig(
   systemInstruction: unknown,
   decision: ThinkingDecision,
+  scoring: boolean,
   abortSignal?: AbortSignal,
 ): GenerateRequest["config"] {
   const config: GenerateRequest["config"] = { systemInstruction };
+  if (scoring) {
+    config.temperature = 0;
+    config.responseMimeType = "application/json";
+  }
   if (abortSignal) config.abortSignal = abortSignal;
   if (decision.thinkingBudget !== undefined) {
     config.thinkingConfig = { thinkingBudget: decision.thinkingBudget };
@@ -187,6 +194,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
       stream?: boolean;
       turnIndex?: unknown;
       isFinalTurn?: unknown;
+      scoring?: unknown;
     };
     const messages = body.messages ?? [];
     const requestedModel = normalizeModelName(body.modelName);
@@ -199,6 +207,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
       role: message.role === "system" ? "user" : message.role,
       parts: [{ text: message.content }],
     }));
+    const scoring = body.scoring === true && ctx.feature.trim().toLowerCase() === "mirror";
     const chain = buildModelChain(requestedModel);
     const abort = new AbortController();
     const client = watchClient(req, res, abort);
@@ -223,7 +232,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
           const responseStream = await deps.ai.models.generateContentStream({
             model,
             contents,
-            config: generationConfig(body.systemInstruction, decision, abort.signal),
+            config: generationConfig(body.systemInstruction, decision, scoring, abort.signal),
           });
           opened = {
             model,
@@ -344,7 +353,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
         const response = await deps.ai.models.generateContent({
           model,
           contents,
-          config: generationConfig(body.systemInstruction, decision, abort.signal),
+          config: generationConfig(body.systemInstruction, decision, scoring, abort.signal),
         });
         responseText = response.text || "";
         activeModel = model;

@@ -11,9 +11,13 @@ import { Brain, ArrowRight, Dna, Activity, Users, ShieldAlert, Heart, Copy, Chec
 import OceanCards from './OceanCards';
 import { RESULTS_HEADING, RESULTS_SUB } from '../constants/paywallCopy';
 import StrategyBadge from './StrategyBadge';
+import AspectPanel from './AspectPanel';
+import type { AspectProfile } from '../mirror/scorer';
 
 interface TailorProps {
   scores: OceanScores;
+  /** Null for presets and for interviews scored before aspects existed. */
+  aspects?: AspectProfile | null;
   onNext: () => void;
 }
 
@@ -25,7 +29,7 @@ const TRAIT_CONFIG = {
   neuroticism: { label: 'Neuroticism', color: 'text-accent-red' },
 };
 
-export default function Tailor({ scores, onNext }: TailorProps) {
+export default function Tailor({ scores, aspects = null, onNext }: TailorProps) {
   const [copied, setCopied] = useState(false);
   
   const activeDirectives = getActiveDirectives(scores);
@@ -97,6 +101,8 @@ export default function Tailor({ scores, onNext }: TailorProps) {
                  Click the export button above to copy a portable markdown snippet. You can paste this into ChatGPT, Claude, or any other AI to align that session with your Cognitive Bridge profile.
                </p>
             </div>
+
+            {aspects && <AspectPanel aspects={aspects} />}
 
             {activeDirectives.length > 0 ? (
               activeDirectives.map((d, i) => (

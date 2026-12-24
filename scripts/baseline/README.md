@@ -2,7 +2,7 @@
 
 Records how the product behaves today on three measures, so later changes to
 scoring, the handoff prompt and the Bridge bots can be shown to help. It uses
-the product's own prompts from `src/constants.ts` and changes nothing in the app.
+the product's own prompts from `src/mirror/` and `src/constants.ts` and changes nothing in the app.
 
 ```bash
 # No key and no network. Prints the call count and an upper-bound cost.
@@ -13,10 +13,19 @@ export OPENROUTER_API_KEY="your-openrouter-key"
 npm run baseline
 ```
 
-The shipped config makes 828 calls. Results go to
-`scripts/baseline/results/baseline.json`, which is meant to be committed. Each
+The shipped config makes 828 calls. Results go to the config's `paths.results`,
+which is meant to be committed. Each
 call's tokens and cost go to `scripts/baseline/output/ledger.jsonl` (gitignored).
 The run stops before any call that would pass `hardStopUsd`.
+
+To test the scorer alone, score the transcripts of an earlier run again. This
+holds no interviews and skips the bots:
+
+```bash
+npm run baseline -- --rescore scripts/baseline/results/baseline.json
+```
+
+`questionsPerInterview` is 5 (quick) or 10 (full).
 
 ## What it measures
 
@@ -51,6 +60,8 @@ error does not leak into the bot measure.
 - Prices in `config.json` are snapshots. Check them before a live run.
 
 ## Recorded run: 2026-12-24
+
+This run used the earlier one-call Mirror, where the interviewer also scored.
 
 `results/baseline.json`, on `google/gemini-2.5-flash-lite` for the Mirror, both
 bots and the personas. OpenRouter no longer serves `google/gemini-2.5-flash`,
