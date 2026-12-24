@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { INITIAL_MIRROR_MESSAGE } from "../constants";
 import { ComparisonMessage, Message, ModuleId, OceanScores } from "../types";
 
 export interface GuestSession {
@@ -58,12 +59,21 @@ export function guestToStoredSession(guest: GuestSession): StoredSession {
   };
 }
 
+/**
+ * The welcome holds question 1. A saved transcript that is empty, or that
+ * starts with the user, would open the Mirror with no scenario to answer.
+ */
+export function withMirrorWelcome(messages: Message[]): Message[] {
+  if (messages[0]?.role === "model") return messages;
+  return [{ role: "model", content: INITIAL_MIRROR_MESSAGE }, ...messages];
+}
+
 export function sessionFromCloudData(data: { [key: string]: unknown } | undefined): StoredSession {
   const active = data?.activeModule;
   const playground = Array.isArray(data?.playgroundMessages) ? data.playgroundMessages : [];
   return {
     scores: (data?.scores as OceanScores | null) || null,
-    mirrorMessages: Array.isArray(data?.mirrorMessages) ? (data.mirrorMessages as Message[]) : [],
+    mirrorMessages: withMirrorWelcome(Array.isArray(data?.mirrorMessages) ? (data.mirrorMessages as Message[]) : []),
     playgroundMessages: playground.map((message) => {
       const item = (message ?? {}) as ComparisonMessage;
       return {
