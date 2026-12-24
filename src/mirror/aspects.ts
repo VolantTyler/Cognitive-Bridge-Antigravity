@@ -29,11 +29,16 @@ export interface AspectDefinition {
   meaning: string;
   /** What a scenario must make the person reveal. */
   probe: string;
-  /** Observable behavior at 10, 30, 50, 70 and 90. */
+  /** Observable behavior at each of ANCHOR_SCORES. */
   anchors: readonly [string, string, string, string, string];
 }
 
-export const ANCHOR_SCORES = [10, 30, 50, 70, 90] as const;
+/**
+ * None of these sits on 30 or 70, where directives switch on. Models return
+ * anchor values far more often than the numbers between them, so an anchor on
+ * a cut-off would leave a clear trait just short of it.
+ */
+export const ANCHOR_SCORES = [10, 25, 50, 75, 90] as const;
 
 export const ASPECTS: Record<AspectKey, AspectDefinition> = {
   intellect: {

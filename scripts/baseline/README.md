@@ -59,6 +59,30 @@ error does not leak into the bot measure.
   loader refuses one from the same family.
 - Prices in `config.json` are snapshots. Check them before a live run.
 
+## Recorded runs of the separate scorer: 2026-12-24
+
+Same models as the first recorded run below. The first column is that run.
+`results/scoring-v2-rescore.json` scores its transcripts again with the separate
+scorer. `results/scoring-v2.json` is a full run with the new questions too.
+
+| Measure | One-call Mirror | Rescored | Full run |
+| --- | --- | --- | --- |
+| Matched the persona's design | 55% | 69% | 72% |
+| Average targets (50) in the right band | 117 of 220 | 165 of 220 | 179 of 220 |
+| Strong targets (15 or 85) in the right band | 48 of 80 | 41 of 80 | 36 of 80 |
+| Mean share in the most common band | 81% | 84% | 88% |
+| Blind identification | 36 of 36 | not run | 35 of 36 |
+
+- The gain is all in average targets. Strong ones got worse, and the overall
+  figure hides that because 220 of the 300 checks have an average target.
+- The scorer returned exactly 30 or 70 for 54% (rescored) and 64% (full run) of the aspects.
+  Those were rubric anchors, and they sit on the band cut-offs. The
+  anchors have since moved to 25 and 75. That change is not measured yet.
+- Moving the recorded scores by the same amount recovers strong targets and loses
+  more average ones, so the anchors alone may not be enough on this model.
+- Score spread is 0 because the scorer runs at temperature 0. It shows
+  repeatability, not accuracy.
+
 ## Recorded run: 2026-12-24
 
 This run used the earlier one-call Mirror, where the interviewer also scored.

@@ -51,9 +51,13 @@ If nothing in the answers bears on an aspect, return an empty evidence list and 
 
 RULES
 - Score what the person would do and why, not how the interviewer described it. The interviewer's comments are not evidence.
-- Use the whole scale. Behavior that matches the 10 or 90 anchor gets a score near it. Being articulate, friendly or practical is not a reason to score higher.
+- 50 is an ordinary person. One sensible choice that most people would make in that scenario belongs between 40 and 60, whichever way it leans.
+- Use the 25 or 75 anchor for a clear lean that goes beyond what the situation asked for.
+- Use the 10 or 90 anchor when the person states it strongly, says it is how they always are, or shows it in more than one answer without a counterexample.
+- Being articulate, friendly or practical is not a reason to score higher.
 - Score each aspect separately. Do not let one aspect set another.
 - A quick hack to get through a deadline, with the cleanup left vague, is low orderliness. Wanting the demo to go ahead is not evidence of high industriousness.
+- Raising a problem in writing, in private or through someone else is not high assertiveness. Look for taking the lead with people.
 - Helping someone because of how they feel is compassion, not industriousness. Finishing work because of a personal standard is industriousness, not compassion.
 - Being blunt while keeping to the plan is low politeness. It does not lower industriousness or orderliness.
 - A calm tone alone is not evidence of low withdrawal or low volatility. Look for how they say they react.
