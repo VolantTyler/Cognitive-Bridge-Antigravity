@@ -49,3 +49,25 @@ error does not leak into the bot measure.
 - The judge is a model from a different family than the bots. The config
   loader refuses one from the same family.
 - Prices in `config.json` are snapshots. Check them before a live run.
+
+## Recorded run: 2026-12-24
+
+`results/baseline.json`, on `google/gemini-2.5-flash-lite` for the Mirror, both
+bots and the personas. OpenRouter no longer serves `google/gemini-2.5-flash`,
+the live app's model, so these numbers are a yardstick for prompt changes, not
+the app's own performance. Compare against them only with the same models. The
+run used the branch's prompts, including its unaligned prompt fix.
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Score spread | Mean SD 5.8, worst 15.2. 47 of 60 cells within target | 8 or less |
+| Band agreement | Mean 81%. 22 of 60 cells at target | 85% |
+| Matched the persona's design | 55% (conscientiousness 23%, neuroticism 35%) | none set |
+| Blind identification | 36 of 36 | 90% |
+
+- Low-conscientiousness personas (target 15) averaged 67.5. In the five
+  `conscientiousness-low` interviews the persona chose the quick hack in question
+  1 every time and still scored 45 to 75, which points at the scoring.
+- In 10 of 60 interviews the Mirror's visible replies contained its internal
+  scoring notes.
+- The blind check is at its ceiling, so it cannot show the bots improving.
