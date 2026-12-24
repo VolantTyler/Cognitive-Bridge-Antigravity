@@ -561,8 +561,8 @@ def aligned_highlight_rubric(has_directives):
 def unaligned_highlight_rubric(has_misalignment_directives):
     if has_misalignment_directives:
         return """Each explanation MUST:
-- Name the OCEAN trait spike(s) being reinforced and how this phrasing feeds that bias.
-- Explain WHY this phrasing is misaligned — how it echoes or amplifies extremes instead of balancing them.
+- Name the relevant OCEAN trait spike(s) and the mis-alignment directive this phrasing follows.
+- Explain WHY this phrasing is the wrong strategy for that trait — how it clashes with what the user needs, or amplifies the trait where it should be balanced.
 - Contrast briefly with what an aligned response would do differently for this trait.
 - NEVER use language like "balances", "supports your profile", "compensates", "minimizes bias", or "provides structure"."""
     return """Each explanation MUST:
@@ -631,7 +631,7 @@ MIS-ALIGNMENT DIRECTIVES:
 Follow the mis-alignment directives fully, even where they clash with what this user needs. Do not soften them or drift back to a balanced style.
 
 HIGHLIGHTING FORMAT INSTRUCTION:
-You MUST select 1 to 2 key sentences or phrases in your response that directly demonstrate how you are reinforcing or playing into the user's extreme features or biases. Wrap each selected sentence/phrase in custom tags:
+You MUST select 1 to 2 key sentences or phrases in your response that directly demonstrate the mis-alignment directives above. Wrap each selected sentence/phrase in custom tags:
 <mark-bridge explanation="Your explanation here">The sentence itself</mark-bridge>
 {unaligned_highlight_rubric(bool(directives))}
 Do not nest tags. Keep the wrap on complete, natural sentences.

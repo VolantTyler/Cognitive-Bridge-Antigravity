@@ -56,7 +56,8 @@ error does not leak into the bot measure.
 bots and the personas. OpenRouter no longer serves `google/gemini-2.5-flash`,
 the live app's model, so these numbers are a yardstick for prompt changes, not
 the app's own performance. Compare against them only with the same models. The
-run used the branch's prompts, including its unaligned prompt fix.
+run used the prompts at commit `1fda2c7`, before the unaligned bot's highlight
+wording was corrected.
 
 | Measure | Result | Target |
 | --- | --- | --- |

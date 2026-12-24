@@ -94,6 +94,14 @@ describe('STEERING_LIBRARY (doc 02 matrix)', () => {
     expect(prompt).not.toContain('active directive strategy (congruent, compensatory, or complementary)');
   });
 
+  it('asks unaligned highlights to explain the mis-alignment directive, not to reinforce the trait', () => {
+    const prompt = generateInverseAlignmentPrompt({ openness: 50, conscientiousness: 50, extroversion: 50, agreeableness: 90, neuroticism: 50 });
+    expect(prompt).toContain('Challenge assumptions with unvarnished critique');
+    expect(prompt).toContain('demonstrate the mis-alignment directives above');
+    expect(prompt).toContain('Name the relevant OCEAN trait spike(s) and the mis-alignment directive');
+    expect(prompt).not.toMatch(/reinforc|feeds that bias/i);
+  });
+
   it('generateInverseAlignmentPrompt uses neutral highlight rubric when no misalignment directives apply', () => {
     const scores: OceanScores = {
       openness: 50,
@@ -104,7 +112,7 @@ describe('STEERING_LIBRARY (doc 02 matrix)', () => {
     };
     const prompt = generateInverseAlignmentPrompt(scores);
     expect(prompt).toContain('mid-range OCEAN profile with no trait spikes');
-    expect(prompt).not.toContain('Name the OCEAN trait spike(s) being reinforced');
+    expect(prompt).not.toContain('Name the relevant OCEAN trait spike(s) and the mis-alignment directive');
   });
 
   it('generateInverseAlignmentPrompt forbids aligned explanation language', () => {
