@@ -120,6 +120,21 @@ describe('STEERING_LIBRARY (doc 02 matrix)', () => {
     expect(prompt).toContain('NEVER use language like "balances"');
     expect(prompt).toContain('what an aligned response would do differently');
   });
+
+  it('generateInverseAlignmentPrompt does not tell the bot to agree while its directives challenge', () => {
+    const scores: OceanScores = {
+      openness: 50,
+      conscientiousness: 50,
+      extroversion: 50,
+      agreeableness: 90,
+      neuroticism: 50,
+    };
+    const prompt = generateInverseAlignmentPrompt(scores);
+    expect(prompt).toContain('Challenge assumptions with unvarnished critique');
+    expect(prompt).not.toContain('Do not challenge them');
+    expect(prompt).not.toContain("Reinforce the user's perspective completely");
+    expect(prompt).toContain('Follow the mis-alignment directives fully');
+  });
 });
 
 describe('portable exports', () => {

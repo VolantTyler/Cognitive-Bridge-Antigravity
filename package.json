@@ -13,6 +13,8 @@
     "test:rules": "npx -y firebase-tools@15.21.0 emulators:exec --only firestore --project demo-cognitive-bridge \"npx vitest run --config vitest.rules.config.ts\"",
     "benchmark": "tsx scripts/benchmark/cli.ts",
     "benchmark:dry-run": "tsx scripts/benchmark/cli.ts --dry-run",
+    "baseline": "tsx scripts/baseline/cli.ts",
+    "baseline:dry-run": "tsx scripts/baseline/cli.ts --dry-run",
     "test:watch": "vitest",
     "deploy:rules": "npx firebase-tools deploy --only firestore:rules"
   },

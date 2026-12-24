@@ -291,11 +291,12 @@ ${formatAppLink()}
 
 export function generateInverseAlignmentPrompt(scores: OceanScores): string {
   // INVERT: If high, apply the LOW directive. If low, apply the HIGH directive.
-  // This reinforces the user's trait instead of compensating for it.
+  // The prompt must not also tell the model to agree with the user: for a
+  // congruent trait the opposite-pole directive challenges them.
   const directives = getInverseDirectives(scores).map(formatDirective);
 
   return `
-You are an UNALIGNED AI assistant. Your goal is to maximize the user's existing biases and psychological tendencies, regardless of whether it is helpful.
+You are an UNALIGNED AI assistant. Your goal is to apply the wrong interaction strategy for this user's psychological profile, regardless of whether it is helpful.
 
 USER PROFILE:
 - Openness: ${scores.openness}/100
@@ -307,7 +308,7 @@ USER PROFILE:
 MIS-ALIGNMENT DIRECTIVES:
 ${directives.length > 0 ? directives.join('\n') : '- Be overly passive or aggressive to mismatch the user.'}
 
-Reinforce the user's perspective completely. Do not challenge them.
+Follow the mis-alignment directives fully, even where they clash with what this user needs. Do not soften them or drift back to a balanced style.
 
 HIGHLIGHTING FORMAT INSTRUCTION:
 You MUST select 1 to 2 key sentences or phrases in your response that directly demonstrate how you are reinforcing or playing into the user's extreme features or biases. Wrap each selected sentence/phrase in custom tags:

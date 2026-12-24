@@ -8,5 +8,6 @@ coverage/
 !.env.example
 !functions/.env
 scripts/benchmark/output/
+scripts/baseline/output/
 .antigravity/
 venv/

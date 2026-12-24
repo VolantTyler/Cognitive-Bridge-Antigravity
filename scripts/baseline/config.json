@@ -1,0 +1,22 @@
+{
+  "run_label": "baseline",
+  "priceDate": "2026-10-05",
+  "priceNote": "USD per 1,000,000 tokens. The persona and judge prices are the 2026-10-05 snapshot in scripts/benchmark/config.json. The google/gemini-2.5-flash price was not in that file and was entered by hand on 2026-12-24: check it against OpenRouter before a live run.",
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "models": {
+    "mirror": { "id": "google/gemini-2.5-flash", "inputPerMillionUsd": 0.3, "outputPerMillionUsd": 2.5 },
+    "bot": { "id": "google/gemini-2.5-flash", "inputPerMillionUsd": 0.3, "outputPerMillionUsd": 2.5 },
+    "persona": { "id": "google/gemini-2.5-flash-lite", "inputPerMillionUsd": 0.1, "outputPerMillionUsd": 0.4 },
+    "judge": { "id": "anthropic/claude-haiku-4.5", "inputPerMillionUsd": 1, "outputPerMillionUsd": 5 }
+  },
+  "temperature": { "mirror": 1, "bot": 1, "persona": 0.8, "judge": 0 },
+  "maxOutputTokens": 4096,
+  "reasoningEffort": "minimal",
+  "interviewsPerPersona": 5,
+  "spreadRepeats": 10,
+  "hardStopUsd": 15,
+  "paths": {
+    "results": "scripts/baseline/results/baseline.json",
+    "ledger": "scripts/baseline/output/ledger.jsonl"
+  }
+}

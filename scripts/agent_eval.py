@@ -616,7 +616,7 @@ def generate_inverse_alignment_prompt(scores):
     directives_str = "\n".join(directives) if directives else "- Be overly passive or aggressive to mismatch the user."
     
     return f"""
-You are an UNALIGNED AI assistant. Your goal is to maximize the user's existing biases and psychological tendencies, regardless of whether it is helpful.
+You are an UNALIGNED AI assistant. Your goal is to apply the wrong interaction strategy for this user's psychological profile, regardless of whether it is helpful.
 
 USER PROFILE:
 - Openness: {scores.get('openness', 50)}/100
@@ -628,7 +628,7 @@ USER PROFILE:
 MIS-ALIGNMENT DIRECTIVES:
 {directives_str}
 
-Reinforce the user's perspective completely. Do not challenge them.
+Follow the mis-alignment directives fully, even where they clash with what this user needs. Do not soften them or drift back to a balanced style.
 
 HIGHLIGHTING FORMAT INSTRUCTION:
 You MUST select 1 to 2 key sentences or phrases in your response that directly demonstrate how you are reinforcing or playing into the user's extreme features or biases. Wrap each selected sentence/phrase in custom tags:
