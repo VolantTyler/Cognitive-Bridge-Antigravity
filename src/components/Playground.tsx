@@ -17,7 +17,7 @@ import { AlignmentJudgment } from '../jev/questions';
 import { judgeAlignment } from '../services/jev';
 import OceanCards from './OceanCards';
 import JevAlignmentCheck from './JevAlignmentCheck';
-import { isStreamErrorText } from './playgroundUtils';
+import { buildBotHistory, isStreamErrorText } from './playgroundUtils';
 import AiAccessNotice from './AiAccessNotice';
 import ModelMatchSection from '../modelMatch/ModelMatchSection';
 import LeaderboardPage from '../modelMatch/LeaderboardPage';
@@ -240,12 +240,9 @@ export default function Playground({
       options?.onAccepted?.();
     };
 
-    const conversationHistory: Message[] = messages
-      .filter((_, idx) => idx !== messageIndex)
-      .flatMap(m => [
-        { role: 'user' as const, content: m.user },
-        { role: 'model' as const, content: m.aligned },
-      ]);
+    const priorTurns = messages.filter((_, idx) => idx !== messageIndex);
+    const alignedHistory = buildBotHistory(priorTurns, 'aligned');
+    const unalignedHistory = buildBotHistory(priorTurns, 'unaligned');
     const currentInput: Message = { role: 'user', content: userPrompt };
 
     let alignedText = '';
@@ -256,7 +253,7 @@ export default function Playground({
     const generationPromise = (async () => {
       const alignedPromise = (async () => {
         const stream = chatWithGeminiStream(
-          [...conversationHistory, currentInput],
+          [...alignedHistory, currentInput],
           alignedPrompt,
           DEFAULT_GEMINI_MODEL,
           'playground-aligned',
@@ -270,7 +267,7 @@ export default function Playground({
 
       const unalignedPromise = (async () => {
         const stream = chatWithGeminiStream(
-          [...conversationHistory, currentInput],
+          [...unalignedHistory, currentInput],
           unalignedPrompt,
           DEFAULT_GEMINI_MODEL,
           'playground-unaligned',

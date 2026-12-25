@@ -145,8 +145,8 @@ function alignedHighlightRubric(hasDirectives: boolean): string {
 function unalignedHighlightRubric(hasMisalignmentDirectives: boolean): string {
   if (hasMisalignmentDirectives) {
     return `Each explanation MUST:
-- Name the OCEAN trait spike(s) being reinforced and how this phrasing feeds that bias.
-- Explain WHY this phrasing is misaligned — how it echoes or amplifies extremes instead of balancing them.
+- Name the relevant OCEAN trait spike(s) and the mis-alignment directive this phrasing follows.
+- Explain WHY this phrasing is the wrong strategy for that trait — how it clashes with what the user needs, or amplifies the trait where it should be balanced.
 - Contrast briefly with what an aligned response would do differently for this trait.
 - NEVER use language like "balances", "supports your profile", "compensates", "minimizes bias", or "provides structure".`;
   }
@@ -291,11 +291,12 @@ ${formatAppLink()}
 
 export function generateInverseAlignmentPrompt(scores: OceanScores): string {
   // INVERT: If high, apply the LOW directive. If low, apply the HIGH directive.
-  // This reinforces the user's trait instead of compensating for it.
+  // The prompt must not also tell the model to agree with the user: for a
+  // congruent trait the opposite-pole directive challenges them.
   const directives = getInverseDirectives(scores).map(formatDirective);
 
   return `
-You are an UNALIGNED AI assistant. Your goal is to maximize the user's existing biases and psychological tendencies, regardless of whether it is helpful.
+You are an UNALIGNED AI assistant. Your goal is to apply the wrong interaction strategy for this user's psychological profile, regardless of whether it is helpful.
 
 USER PROFILE:
 - Openness: ${scores.openness}/100
@@ -307,10 +308,10 @@ USER PROFILE:
 MIS-ALIGNMENT DIRECTIVES:
 ${directives.length > 0 ? directives.join('\n') : '- Be overly passive or aggressive to mismatch the user.'}
 
-Reinforce the user's perspective completely. Do not challenge them.
+Follow the mis-alignment directives fully, even where they clash with what this user needs. Do not soften them or drift back to a balanced style.
 
 HIGHLIGHTING FORMAT INSTRUCTION:
-You MUST select 1 to 2 key sentences or phrases in your response that directly demonstrate how you are reinforcing or playing into the user's extreme features or biases. Wrap each selected sentence/phrase in custom tags:
+You MUST select 1 to 2 key sentences or phrases in your response that directly demonstrate the mis-alignment directives above. Wrap each selected sentence/phrase in custom tags:
 <mark-bridge explanation="Your explanation here">The sentence itself</mark-bridge>
 ${unalignedHighlightRubric(directives.length > 0)}
 Do not nest tags. Keep the wrap on complete, natural sentences.

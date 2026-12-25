@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { GuestSession, StoredSession, adoptGuestSession } from '../sessionMigration';
+import { INITIAL_MIRROR_MESSAGE } from '../../constants';
+import { GuestSession, StoredSession, adoptGuestSession, sessionFromCloudData } from '../sessionMigration';
 
 const guest: GuestSession = {
   scores: {
@@ -85,5 +86,24 @@ describe('guest session migration', () => {
     });
     expect(outcome).toEqual({ action: 'restored', session: existing, uid });
     expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe('sessionFromCloudData', () => {
+  const welcome = { role: 'model', content: INITIAL_MIRROR_MESSAGE };
+
+  it('opens on the first scenario when no Mirror transcript was saved', () => {
+    expect(sessionFromCloudData({ mirrorMessages: [] }).mirrorMessages).toEqual([welcome]);
+    expect(sessionFromCloudData({}).mirrorMessages).toEqual([welcome]);
+  });
+
+  it('restores the scenario above a transcript that starts with the user', () => {
+    const saved = [{ role: 'user', content: 'hello' }, { role: 'model', content: 'Next question: ...' }];
+    expect(sessionFromCloudData({ mirrorMessages: saved }).mirrorMessages).toEqual([welcome, ...saved]);
+  });
+
+  it('leaves a normal transcript alone', () => {
+    const saved = [welcome, { role: 'user', content: 'I would cancel.' }];
+    expect(sessionFromCloudData({ mirrorMessages: saved }).mirrorMessages).toEqual(saved);
   });
 });
