@@ -470,6 +470,7 @@ async function postChat(
       sessionId: getAiSessionId(),
       ...reservationRequestField(),
       ...(turn ? { turnIndex: turn.turnIndex, isFinalTurn: turn.isFinalTurn } : {}),
+      ...(turn?.scoring ? { scoring: true } : {}),
     }),
     signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
       ? AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)

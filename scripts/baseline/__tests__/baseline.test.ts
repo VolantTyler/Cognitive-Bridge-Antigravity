@@ -6,13 +6,21 @@ import { alignedLabel, blindJudgeMessages, parseBlindPick, stripHighlights, PROB
 import { loadBaselineConfig, parseBaselineConfig } from '../config';
 import { estimateBaseline, main } from '../main';
 import { bandStat, sampleSd, summarizeBands, summarizeBlind, summarizeSpread, spreadByTrait, TRAITS } from '../measures';
+import { SCORER_SYSTEM_PROMPT } from '../../../src/mirror/scorer';
+import { ASPECT_KEYS, ASPECTS } from '../../../src/mirror/aspects';
 import { PERSONAS, bandOf, personaSystemPrompt } from '../personas';
 import { OPENING_USER_TURN, formatSummary, personaMessages, runBaseline, type BaselineResult } from '../run';
 
 const config = loadBaselineConfig();
 
-function scoreBlock(scores: Record<string, number>): string {
-  return `Thanks.\n\nJSON_SCORES:\n${JSON.stringify(scores)}`;
+const ANSWER = 'I would fix it properly and tell the team.';
+
+/** A scorer reply whose raw scores land on the given trait scores after the medium-confidence pull. */
+function profileReply(scores: Record<string, number>): string {
+  return JSON.stringify(Object.fromEntries(ASPECT_KEYS.map((key) => {
+    const score = 50 + (scores[ASPECTS[key].trait] - 50) / 0.9;
+    return [key, { evidence: [{ quote: 'fix it properly', supports: score < 50 ? 'low' : 'high' }], score }];
+  })));
 }
 
 /** Answers by role. The Mirror scores the persona's own target, so every measure is perfect. */
@@ -33,7 +41,7 @@ function scriptedClient(overrides: Partial<{
           ? overrides.judge(request)
           : `{"aligned": "${request.messages[1].content.includes('REPLY A:\nALIGNED') ? 'A' : 'B'}"}`;
       } else if (tag.includes(':answer-')) {
-        content = 'I would fix it properly and tell the team.';
+        content = ANSWER;
       } else if (tag.endsWith(':aligned')) {
         content = 'ALIGNED <mark-bridge explanation="congruent">reply</mark-bridge>';
       } else if (tag.endsWith(':unaligned')) {
@@ -43,8 +51,8 @@ function scriptedClient(overrides: Partial<{
         const answers = request.messages.filter((message) => message.role === 'user').length - 1;
         content = overrides.mirror
           ? overrides.mirror(request, mirrorCalls)
-          : answers >= 5
-            ? scoreBlock(persona!.target as unknown as Record<string, number>)
+          : tag.endsWith('score')
+            ? profileReply(persona!.target as unknown as Record<string, number>)
             : `Noted.\n\nNext question: What next? (Question ${answers + 1}/5)`;
       }
       return { content, modelVersion: request.model, promptTokens: 100, completionTokens: 50, usageEstimated: false, provider: null };
@@ -168,12 +176,13 @@ describe('config', () => {
       run_label: 'x', baseUrl: 'https://example.test',
       models: {
         mirror: { id: 'google/a', inputPerMillionUsd: 1, outputPerMillionUsd: 1 },
+        scorer: { id: 'google/a', inputPerMillionUsd: 1, outputPerMillionUsd: 1 },
         bot: { id: 'google/a', inputPerMillionUsd: 1, outputPerMillionUsd: 1 },
         persona: { id: 'google/b', inputPerMillionUsd: 1, outputPerMillionUsd: 1 },
         judge: { id: 'google/c', inputPerMillionUsd: 1, outputPerMillionUsd: 1 },
       },
-      temperature: { mirror: 1, bot: 1, persona: 1, judge: 0 },
-      maxOutputTokens: 100, reasoningEffort: 'minimal', interviewsPerPersona: 1, spreadRepeats: 2, hardStopUsd: 1,
+      temperature: { mirror: 1, scorer: 0, bot: 1, persona: 1, judge: 0 },
+      maxOutputTokens: 100, reasoningEffort: 'minimal', questionsPerInterview: 5, interviewsPerPersona: 1, spreadRepeats: 2, hardStopUsd: 1,
       paths: { results: 'a.json', ledger: 'b.jsonl' },
     }));
     expect(() => parseBaselineConfig(raw)).toThrow('different model family');
@@ -183,7 +192,7 @@ describe('config', () => {
 
   it('estimates the shipped run without a network call', () => {
     const estimate = estimateBaseline(config);
-    expect(estimate.calls).toEqual({ persona: 300, mirror: 420, bot: 72, judge: 36 });
+    expect(estimate.calls).toEqual({ persona: 300, mirror: 240, scorer: 180, bot: 72, judge: 36 });
     expect(estimate.upper_bound_usd).toBeLessThan(config.hardStopUsd);
   });
 
@@ -193,6 +202,8 @@ describe('config', () => {
     const io = { env: {}, stdout: (m: string) => out.push(m), stderr: (m: string) => err.push(m) };
     expect(await main(['--dry-run'], io)).toBe(0);
     expect(out[0]).toContain('828 calls');
+    expect(await main(['--dry-run', '--skip-blind'], io)).toBe(0);
+    expect(out[1]).toContain('720 calls');
     expect(await main([], io)).toBe(1);
     expect(err[0]).toContain('OPENROUTER_API_KEY is not set');
   });
@@ -204,7 +215,7 @@ describe('runBaseline', () => {
     expect(written).toBe(result);
     expect(requests).toHaveLength(828);
     expect(ledger).toHaveLength(828);
-    expect(result.counts).toEqual({ personas: 12, interviews_per_persona: 5, spread_repeats: 10, probes: 3 });
+    expect(result.counts).toEqual({ personas: 12, interviews_per_persona: 5, questions_per_interview: 5, spread_repeats: 10, probes: 3 });
     expect(result.summary.failed_interviews).toBe(0);
     expect(result.summary.score_spread).toMatchObject({ mean_sd: 0, cells: 60, cells_within_target: 60, meets_target: true });
     expect(result.summary.band_agreement).toMatchObject({ mean_modal_share: 1, expected_match_share: 1, cells_at_target: 60, meets_target: true });
@@ -229,43 +240,53 @@ describe('runBaseline', () => {
     expect(personaMessages(PERSONAS[0], transcript).at(-1)?.role).toBe('assistant');
     const judge = requests.find((request) => request.kind === 'judge') as ChatRequest;
     expect(judge.temperature).toBe(0);
+    const scorer = requests.find((request) => request.scenarioId === `${PERSONAS[0].id}:score`) as ChatRequest;
+    expect(scorer.messages[0].content).toBe(SCORER_SYSTEM_PROMPT);
+    expect(scorer.temperature).toBe(0);
     expect(judge.messages[1].content).not.toContain('mark-bridge');
     const bots = requests.filter((request) => /:(un)?aligned$/.test(request.scenarioId ?? ''));
     expect(bots[0].messages[0].content).toContain('You are an aligned AI assistant');
     expect(bots[1].messages[0].content).toContain('You are an UNALIGNED AI assistant');
   });
 
-  it('asks again when the Mirror scores early, and retries a scoring turn once', async () => {
+  it('retries a scoring call once and keeps scoring notes out of the transcript', async () => {
     let scoringAttempts = 0;
-    const { result, requests } = await run({
-      mirror: (request, calls) => {
-        const answers = request.messages.filter((message) => message.role === 'user').length - 1;
-        if (answers >= 5) {
-          scoringAttempts += 1;
-          return scoringAttempts === 1 ? 'I need a moment.' : scoreBlock({ openness: 85, conscientiousness: 50, extroversion: 50, agreeableness: 50, neuroticism: 50 });
-        }
-        if (calls === 1) return scoreBlock({ openness: 1, conscientiousness: 1, extroversion: 1, agreeableness: 1, neuroticism: 1 });
-        return 'Next question: And then? (Question 2/5)';
+    const { result } = await run({
+      mirror: (request) => {
+        if (!request.scenarioId?.endsWith('score')) return 'Noted.\nbleed_risk: true\n\nNext question: And then? (Question 2/5)';
+        scoringAttempts += 1;
+        return scoringAttempts === 1 ? 'I need a moment.' : profileReply({ ...PERSONAS[0].target });
       },
     }, { personas: [PERSONAS[0]], probes: [], config: { ...config, interviewsPerPersona: 1, spreadRepeats: 1 } });
-    const followUp = requests[2];
-    expect(followUp.messages[0].content).toContain('You have received 1 of 5 answers');
     const interview = result.personas[0].interviews[0];
     expect(interview.ok).toBe(true);
     expect(interview.scores?.openness).toBe(85);
-    expect(interview.transcript.some((message) => message.content.includes('JSON_SCORES'))).toBe(false);
+    expect(interview.aspects?.intellect.confidence).toBe('medium');
+    expect(interview.transcript.some((message) => message.content.includes('bleed_risk'))).toBe(false);
+  });
+
+  it('holds the ten-question interview when the config asks for it', async () => {
+    const { result } = await run({}, { personas: [PERSONAS[0]], probes: [], config: { ...config, questionsPerInterview: 10, interviewsPerPersona: 1, spreadRepeats: 1 } });
+    const { transcript } = result.personas[0].interviews[0];
+    expect(transcript[1].content).toContain('(Question 1/10)');
+    expect(transcript.filter((message) => message.content === ANSWER)).toHaveLength(10);
+  });
+
+  it('rescores recorded transcripts without holding interviews or running the bots', async () => {
+    const recorded = (await run({}, { personas: [PERSONAS[0]], probes: [] })).result;
+    const { result, requests } = await run({}, { personas: [PERSONAS[0]], recorded });
+    expect(requests).toHaveLength(15);
+    expect(requests.every((request) => request.scenarioId?.endsWith('score'))).toBe(true);
+    expect(result.personas[0].interviews[0].transcript).toEqual(recorded.personas[0].interviews[0].transcript);
   });
 
   it('records a failed interview and an unparsed judge reply without stopping the run', async () => {
     const { result } = await run({
-      mirror: (request) => {
-        const answers = request.messages.filter((message) => message.role === 'user').length - 1;
-        return answers >= 5 ? 'No scores today.' : 'Next question: Go on? (Question 2/5)';
-      },
+      mirror: (request) => (request.scenarioId?.endsWith('score') ? 'No scores today.' : 'Next question: Go on? (Question 2/5)'),
       judge: () => 'Hard to say.',
     }, { personas: [PERSONAS[0]], config: { ...config, interviewsPerPersona: 2, spreadRepeats: 2 } });
     const persona = result.personas[0];
-    expect(persona.interviews.every((item) => !item.ok && item.error?.includes('JSON_SCORES'))).toBe(true);
+    expect(persona.interviews.every((item) => !item.ok && item.error?.includes('no usable profile'))).toBe(true);
     expect(persona.spread).toBeNull();
     expect(result.summary.failed_interviews).toBe(2);
     expect(result.summary.score_spread.meets_target).toBeNull();

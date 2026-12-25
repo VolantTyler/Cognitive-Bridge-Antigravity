@@ -7,24 +7,29 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Send, User, Bot, Sparkles, Brain, Loader2, ListTodo, ArrowRight } from 'lucide-react';
 import { Message, OceanScores } from '../types';
-import { MIRROR_SYSTEM_PROMPT } from '../constants';
 import { chatWithGeminiStream } from '../services/gemini';
+import { MIRROR_SCORER_MODEL } from '../../functions/src/modelRouter';
 import {
+  FULL_QUESTION_COUNT,
   MIRROR_QUESTION_COUNT,
-  continuationInstruction,
+  interviewLength,
   mirrorTurnFields,
   parseScoreBlock,
   questionNumberAt,
   scoresReady,
   stampQuestionLabel,
-  stripJsonScores,
   userAnswerCount,
+  visibleInterviewerText,
+  type InterviewLength,
+  type MirrorTurn,
 } from '../mirror/interviewTurns';
+import { interviewerPrompt, welcomeMessage } from '../mirror/interviewPlan';
+import { SCORER_SYSTEM_PROMPT, completionMessage, parseScorerReply, type ScoredInterview } from '../mirror/scorer';
 import { AiAccessError } from '../services/aiAccess';
 import { DEFAULT_MAX_MESSAGE_CHARS } from '../constants/aiAccess';
 import { AI_DISCLOSURE } from '../constants/paywallCopy';
 import { OceanJudgment } from '../jev/questions';
-import { judgeOcean } from '../services/jev';
+import { isJevJudgeEnabled, judgeOcean } from '../services/jev';
 import OceanCards from './OceanCards';
 import OceanJudgmentPanel from './OceanJudgmentPanel';
 import AiAccessNotice from './AiAccessNotice';
@@ -39,8 +44,7 @@ interface MirrorProps {
 }
 
 function formatMirrorContent(content: string): string {
-  // Remove JSON_SCORES part first
-  let text = content.split('JSON_SCORES:')[0];
+  let text = visibleInterviewerText(content);
 
   // If "Next question:" is already in the text, make sure it has a newline before it
   if (text.includes('Next question:')) {
@@ -82,8 +86,37 @@ function formatMirrorContent(content: string): string {
   return text;
 }
 
-function presentMirrorMessage(content: string, questionNumber: number | null): string {
-  return stampQuestionLabel(formatMirrorContent(content), questionNumber);
+function presentMirrorMessage(content: string, questionNumber: number | null, length: InterviewLength): string {
+  return stampQuestionLabel(formatMirrorContent(content), questionNumber, length);
+}
+
+const LENGTH_OPTIONS: ReadonlyArray<{ length: InterviewLength; label: string; detail: string }> = [
+  { length: MIRROR_QUESTION_COUNT, label: 'Quick', detail: '5 questions, about 5 minutes' },
+  { length: FULL_QUESTION_COUNT, label: 'Full', detail: '10 questions, more reliable results' },
+];
+
+/** The scorer reads the finished transcript in its own call. One retry when the reply cannot be read. */
+async function scoreInterview(
+  transcript: Message[],
+  turn: MirrorTurn,
+  onFallback: () => void,
+): Promise<ScoredInterview | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let reply = '';
+    const stream = chatWithGeminiStream(
+      transcript,
+      SCORER_SYSTEM_PROMPT,
+      MIRROR_SCORER_MODEL,
+      'mirror',
+      onFallback,
+      undefined,
+      { ...turn, scoring: true },
+    );
+    for await (const chunk of stream) reply += chunk;
+    const result = parseScorerReply(reply, transcript);
+    if (result) return result;
+  }
+  return null;
 }
 
 export default function Mirror({ messages, setMessages, onComplete, onSaveSession, completePending = false }: MirrorProps) {
@@ -94,13 +127,17 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
   const [judgment, setJudgment] = useState<OceanJudgment | null>(null);
   const [judgeStatus, setJudgeStatus] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
   const [loadingText, setLoadingText] = useState('Analyzing...');
+  const [scoringFailed, setScoringFailed] = useState(false);
   const [accessError, setAccessError] = useState<AiAccessError | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sendingRef = useRef(false);
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
 
-  // Scores in history count only after five user answers. Presets set scores
+  const length = interviewLength(messages);
+  const canChooseLength = userAnswerCount(messages) === 0 && !isLoading;
+
+  // Scores in history count only after the last user answer. Presets set scores
   // directly and do not go through this path.
   useEffect(() => {
     if (!scoresReady(messages)) return;
@@ -115,7 +152,7 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
     if (!completedScores || scoreOrigin !== 'dialogue') return;
     const dialogue = messagesRef.current;
     const hasUser = dialogue.some((message) => message.role === 'user' && message.content.trim());
-    if (!hasUser) {
+    if (!hasUser || !isJevJudgeEnabled()) {
       setJudgeStatus('unavailable');
       setJudgment(null);
       return;
@@ -142,9 +179,8 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
   }, [completedScores, scoreOrigin]);
 
   // Estimate progress based on model messages (excluding the first one)
-  // Target is roughly 5 scenarios
   const scenarioCount = messages.filter(m => m.role === 'model' && m.content.length > 0).length;
-  const maxScenarios = 5;
+  const maxScenarios = length;
   const progressPercent = Math.min((scenarioCount / maxScenarios) * 100, 100);
 
   useEffect(() => {
@@ -164,6 +200,7 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
 
     sendingRef.current = true;
     setAccessError(null);
+    setScoringFailed(false);
     setIsLoading(true);
     setLoadingText('Analyzing...');
 
@@ -178,76 +215,50 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
       setMessages(prev => [...prev, userMessage, { role: 'model', content: '' }]);
     };
 
-    const answerCount = userAnswerCount([...messages, userMessage]);
-    const acceptScores = answerCount >= MIRROR_QUESTION_COUNT;
-    const turn = mirrorTurnFields(answerCount);
-    const showModel = (content: string) => {
-      setMessages(prev => {
-        const last = prev[prev.length - 1];
-        if (!last || last.role !== 'model') return prev;
-        return [...prev.slice(0, -1), { ...last, content }];
-      });
-    };
+    const answered = [...messages, userMessage];
+    const answerCount = userAnswerCount(answered);
+    const onFallback = () => setLoadingText('Still working on it…');
 
     try {
+      if (answerCount >= length) {
+        setLoadingText('Scoring your answers…');
+        const result = await scoreInterview(answered, mirrorTurnFields(answerCount, length), onFallback);
+        if (!result) {
+          // The answer stays in the box, so sending it again retries the scoring.
+          setScoringFailed(true);
+          return;
+        }
+        const closing: Message = { role: 'model', content: completionMessage(result) };
+        setInput('');
+        setMessages([...answered, closing]);
+        setCompletedScores(result.scores);
+        setScoreOrigin('dialogue');
+        onSaveSession?.([...answered, closing]);
+        return;
+      }
+
       const stream = chatWithGeminiStream(
-        [...messages, userMessage],
-        MIRROR_SYSTEM_PROMPT,
+        answered,
+        interviewerPrompt(answerCount + 1, length),
         undefined,
         'mirror',
-        () => {
-          setLoadingText('Still working on it…');
-        },
+        onFallback,
         commitTurn,
-        turn,
+        mirrorTurnFields(answerCount, length),
       );
-
       for await (const chunk of stream) {
         commitTurn();
         modelResponse += chunk;
-        const visible = acceptScores ? modelResponse : stripJsonScores(modelResponse);
-        showModel(visible);
-
-        if (acceptScores) {
-          const scores = parseScoreBlock(modelResponse);
-          if (scores) {
-            setCompletedScores(scores);
-            setScoreOrigin('dialogue');
-            break;
-          }
-        }
-      }
-
-      if (!acceptScores && modelResponse.includes('JSON_SCORES:')) {
-        const commentary = stripJsonScores(modelResponse).trim();
-        const followSystem = `${MIRROR_SYSTEM_PROMPT}\n\n${continuationInstruction(answerCount)}`;
-        let followUp = '';
-        const followStream = chatWithGeminiStream(
-          [...messages, userMessage],
-          followSystem,
-          undefined,
-          'mirror',
-          () => {
-            setLoadingText('Still working on it…');
-          },
-          commitTurn,
-          turn,
-        );
-        for await (const chunk of followStream) {
-          commitTurn();
-          followUp += chunk;
-          const question = stripJsonScores(followUp).trim();
-          modelResponse = commentary && question ? `${commentary}\n\n${question}` : (question || commentary);
-          showModel(modelResponse);
-        }
-        if (!followUp.trim()) {
-          modelResponse = commentary;
-          showModel(modelResponse);
-        }
+        const visible = visibleInterviewerText(modelResponse);
+        setMessages(prev => {
+          const last = prev[prev.length - 1];
+          if (!last || last.role !== 'model') return prev;
+          return [...prev.slice(0, -1), { ...last, content: visible }];
+        });
       }
 
       if (committed && onSaveSession) {
-        onSaveSession([...messages, userMessage, { role: 'model', content: modelResponse }]);
+        onSaveSession([...answered, { role: 'model', content: visibleInterviewerText(modelResponse) }]);
       }
     } catch (error) {
       if (error instanceof AiAccessError) {
@@ -255,6 +266,7 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
         return;
       }
       console.error("Mirror request failed:", error);
+      if (answerCount >= length) setScoringFailed(true);
     } finally {
       sendingRef.current = false;
       setIsLoading(false);
@@ -317,7 +329,7 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
                       ? 'bg-bg-chat-user text-white rounded-tr-none'
                       : 'bg-bg-chat-model text-text-chat-model rounded-tl-none border border-border-chat-model'
                     }`}>
-                    {m.role === 'user' ? m.content : presentMirrorMessage(m.content, questionNumber)}
+                    {m.role === 'user' ? m.content : presentMirrorMessage(m.content, questionNumber, length)}
                     {scoringTurn && (
                       <div className="mt-4 p-3 bg-green-900/20 border border-green-500/30 rounded-lg flex items-center gap-3 animate-pulse">
                         <Sparkles className="text-status-success w-4 h-4" />
@@ -389,6 +401,36 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
                   <Send className="w-4 h-4 text-white" />
                 </button>
               </div>
+
+              {scoringFailed && (
+                <p role="alert" className="text-sm text-text-primary text-center">
+                  Your scores didn’t come through. Your last answer is still in the box, so send it again to retry.
+                </p>
+              )}
+
+              {canChooseLength && (
+                <fieldset className="flex flex-wrap items-center justify-center gap-2">
+                  <legend className="sr-only">Interview length</legend>
+                  {LENGTH_OPTIONS.map((option) => (
+                    <label
+                      key={option.length}
+                      className={`flex items-center gap-2 px-4 py-2 rounded-full border text-xs cursor-pointer transition-colors ${length === option.length
+                        ? 'border-accent-orange text-text-primary bg-bg-tertiary'
+                        : 'border-border-secondary text-text-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="interview-length"
+                        className="accent-orange-500"
+                        checked={length === option.length}
+                        onChange={() => setMessages([{ role: 'model', content: welcomeMessage(option.length) }])}
+                      />
+                      <span><strong>{option.label}</strong>: {option.detail}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
 
               <div className="border-t border-border-primary pt-3">
                 <div className="text-[10px] uppercase font-bold tracking-widest text-text-secondary mb-1 flex items-center gap-1.5 justify-center">

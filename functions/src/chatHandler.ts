@@ -1,5 +1,8 @@
+import { ThinkingLevel } from "@google/genai";
 import {
+  MIRROR_SCORER_MODEL,
   ModelFailure,
+  ModelFailureKind,
   buildModelChain,
   chainExhaustedMessage,
   classifyModelError,
@@ -28,7 +31,9 @@ export interface GenerateRequest {
   contents: Array<{ role?: string; parts: Array<{ text?: string }> }>;
   config: {
     systemInstruction?: unknown;
-    thinkingConfig?: { thinkingBudget: number };
+    thinkingConfig?: { thinkingBudget: number } | { thinkingLevel: ThinkingLevel };
+    temperature?: number;
+    responseMimeType?: string;
     abortSignal?: AbortSignal;
   };
 }
@@ -81,6 +86,14 @@ function sendTerminalError(res: HttpResponse, failures: ModelFailure[], error: u
   res.status(status).json(body);
 }
 
+/**
+ * A scoring call sends settings that some models reject with a plain 400. Another
+ * model may accept them, so only that call moves on after an unclassified error.
+ */
+function endsChain(kind: ModelFailureKind, scoring: boolean): boolean {
+  return kind === "quota" || kind === "auth" || (kind === "other" && !scoring);
+}
+
 function beginSse(res: HttpResponse) {
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
@@ -109,14 +122,23 @@ async function noteInterviewStarted(deps: ChatDeps, ctx: GuardContext) {
 }
 
 function generationConfig(
+  model: string,
   systemInstruction: unknown,
   decision: ThinkingDecision,
+  scoring: boolean,
   abortSignal?: AbortSignal,
 ): GenerateRequest["config"] {
   const config: GenerateRequest["config"] = { systemInstruction };
+  if (scoring) {
+    config.temperature = 0;
+    config.responseMimeType = "application/json";
+  }
   if (abortSignal) config.abortSignal = abortSignal;
   if (decision.thinkingBudget !== undefined) {
     config.thinkingConfig = { thinkingBudget: decision.thinkingBudget };
+  } else if (scoring && model === MIRROR_SCORER_MODEL) {
+    // The level the scorer was measured at.
+    config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
   }
   return config;
 }
@@ -187,6 +209,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
       stream?: boolean;
       turnIndex?: unknown;
       isFinalTurn?: unknown;
+      scoring?: unknown;
     };
     const messages = body.messages ?? [];
     const requestedModel = normalizeModelName(body.modelName);
@@ -199,6 +222,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
       role: message.role === "system" ? "user" : message.role,
       parts: [{ text: message.content }],
     }));
+    const scoring = body.scoring === true && ctx.feature.trim().toLowerCase() === "mirror";
     const chain = buildModelChain(requestedModel);
     const abort = new AbortController();
     const client = watchClient(req, res, abort);
@@ -223,7 +247,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
           const responseStream = await deps.ai.models.generateContentStream({
             model,
             contents,
-            config: generationConfig(body.systemInstruction, decision, abort.signal),
+            config: generationConfig(model, body.systemInstruction, decision, scoring, abort.signal),
           });
           opened = {
             model,
@@ -245,7 +269,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
           const kind = classifyModelError(error);
           failures.push({ model, kind });
           console.warn(`chatProxy stream open failed for ${model} (${kind})`);
-          if (kind === "quota" || kind === "auth" || kind === "other") {
+          if (endsChain(kind, scoring)) {
             client.settle();
             client.stop();
             sendTerminalError(res, failures, error);
@@ -344,7 +368,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
         const response = await deps.ai.models.generateContent({
           model,
           contents,
-          config: generationConfig(body.systemInstruction, decision, abort.signal),
+          config: generationConfig(model, body.systemInstruction, decision, scoring, abort.signal),
         });
         responseText = response.text || "";
         activeModel = model;
@@ -369,7 +393,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
         const kind = classifyModelError(error);
         failures.push({ model, kind });
         console.warn(`chatProxy generate failed for ${model} (${kind})`);
-        if (kind === "quota" || kind === "auth" || kind === "other") {
+        if (endsChain(kind, scoring)) {
           client.stop();
           sendTerminalError(res, failures, error);
           return;

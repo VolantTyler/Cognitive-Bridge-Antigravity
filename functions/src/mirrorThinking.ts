@@ -2,6 +2,8 @@ import { normalizeModelName } from "./modelRouter";
 
 /** Welcome is question 1. The reply after this many user answers is the scoring turn. */
 export const MIRROR_FINAL_ANSWER_COUNT = 5;
+/** Answers in the full interview. Its replies 5 to 9 are still questions. */
+export const MIRROR_FULL_ANSWER_COUNT = 10;
 export const DEFAULT_MIRROR_FINAL_THINKING_BUDGET = 1024;
 export const MAX_MIRROR_THINKING_BUDGET = 8192;
 const MIRROR_FLASH = "gemini-2.5-flash";
@@ -45,10 +47,11 @@ function clientTurnAgrees(
 }
 
 /**
- * Question replies (answers 1-4) use thinking budget 0.
+ * Question replies use thinking budget 0.
  * The scoring reply uses MIRROR_FINAL_THINKING_BUDGET.
  * The counted user messages decide. Client turn fields cannot raise an
- * early budget or skip the scoring budget.
+ * early budget. They can only mark replies 5 to 9 as questions of a full
+ * interview, and only when turnIndex matches the count.
  */
 export function mirrorThinkingBudget(input: {
   feature: string;
@@ -59,7 +62,10 @@ export function mirrorThinkingBudget(input: {
   envValue?: string;
 }): ThinkingDecision {
   const counted = countUserAnswers(input.messages);
-  const finalByCount = counted >= MIRROR_FINAL_ANSWER_COUNT;
+  const fullInterviewQuestion = input.isFinalTurn === false
+    && input.turnIndex === counted
+    && counted < MIRROR_FULL_ANSWER_COUNT;
+  const finalByCount = counted >= MIRROR_FINAL_ANSWER_COUNT && !fullInterviewQuestion;
   const clientAgrees = clientTurnAgrees(input.turnIndex, input.isFinalTurn, counted, finalByCount);
   const mirrorFlash = input.feature.trim().toLowerCase() === "mirror"
     && normalizeModelName(input.model) === MIRROR_FLASH;
