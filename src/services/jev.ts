@@ -24,7 +24,7 @@ const JUDGE_TIMEOUT_MS = 12000;
 
 // Off unless VITE_JUDGE_ENABLED is exactly "true". To turn the Jev judge back on,
 // set that flag to true and bind TYPESAFE_API_KEY as a Firebase secret on judgeProxy.
-function isJevJudgeEnabled(): boolean {
+export function isJevJudgeEnabled(): boolean {
   return import.meta.env.VITE_JUDGE_ENABLED === 'true';
 }
 

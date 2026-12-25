@@ -29,7 +29,7 @@ import { AiAccessError } from '../services/aiAccess';
 import { DEFAULT_MAX_MESSAGE_CHARS } from '../constants/aiAccess';
 import { AI_DISCLOSURE } from '../constants/paywallCopy';
 import { OceanJudgment } from '../jev/questions';
-import { judgeOcean } from '../services/jev';
+import { isJevJudgeEnabled, judgeOcean } from '../services/jev';
 import OceanCards from './OceanCards';
 import OceanJudgmentPanel from './OceanJudgmentPanel';
 import AiAccessNotice from './AiAccessNotice';
@@ -152,7 +152,7 @@ export default function Mirror({ messages, setMessages, onComplete, onSaveSessio
     if (!completedScores || scoreOrigin !== 'dialogue') return;
     const dialogue = messagesRef.current;
     const hasUser = dialogue.some((message) => message.role === 'user' && message.content.trim());
-    if (!hasUser) {
+    if (!hasUser || !isJevJudgeEnabled()) {
       setJudgeStatus('unavailable');
       setJudgment(null);
       return;

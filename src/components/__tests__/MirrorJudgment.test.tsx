@@ -87,6 +87,8 @@ describe('Mirror Jev score check', () => {
       vi.stubEnv('VITE_JUDGE_ENABLED', value);
       const onComplete = vi.fn();
       render(<Mirror messages={dialogue} setMessages={vi.fn()} onComplete={onComplete} />);
+      // Checked before anything async settles: the message must not flash either.
+      expect(screen.queryByText(/Checking these scores against your answers/i)).not.toBeInTheDocument();
 
       const proceed = await screen.findByRole('button', { name: /Proceed to Phase 2/i });
       expect(fetch).not.toHaveBeenCalled();
