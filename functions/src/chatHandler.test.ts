@@ -520,6 +520,23 @@ describe("handleJudge", () => {
     expect(res.snapshot().payload).toMatchObject({ code: "unauthenticated" });
   });
 
+  it("tries the next model after an unclassified error only for a scoring call", async () => {
+    const run = async (scoring: boolean) => {
+      const generateContent = vi.fn()
+        .mockRejectedValueOnce(new Error("400 INVALID_ARGUMENT"))
+        .mockResolvedValue({ text: "{}" });
+      const guard = vi.fn().mockResolvedValue({
+        uid: "user-1", email: null, email_verified: false, feature: "mirror", sessionId: null, reservationId: null,
+      });
+      const ai = { models: { generateContent, generateContentStream: vi.fn() } } as GeminiClient;
+      const body = { feature: "mirror", scoring, modelName: "gemini-3.8-flash", messages: [{ role: "user", content: "answer" }] };
+      await handleChat({ method: "POST", body }, mockRes(), { guard, ai, logUsage: vi.fn() });
+      return generateContent.mock.calls.map((args) => args[0].model);
+    };
+    expect(await run(true)).toEqual(["gemini-3.8-flash", "gemini-2.5-flash"]);
+    expect(await run(false)).toEqual(["gemini-3.8-flash"]);
+  });
+
   it("asks for JSON at temperature 0 only for a Mirror scoring call", async () => {
     const generateContent = vi.fn().mockResolvedValue({ text: "{}" });
     const ai = { models: { generateContent, generateContentStream: vi.fn() } } as GeminiClient;

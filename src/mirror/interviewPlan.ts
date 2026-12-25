@@ -35,11 +35,8 @@ export const INTERVIEW_PLANS: Record<InterviewLength, readonly QuestionTargets[]
   10: [...FIRST_PASS, ...SECOND_PASS],
 };
 
-/** The opening choice shows orderliness. This part shows whether the person follows through. */
-const WELCOME_FOLLOW_UP = 'And once the demo slot has passed, what do you do about the bug?';
-
 export function welcomeMessage(length: InterviewLength): string {
-  return INITIAL_MIRROR_MESSAGE.replace('(Question 1/5)', `${WELCOME_FOLLOW_UP} (Question 1/${length})`);
+  return INITIAL_MIRROR_MESSAGE.replace('(Question 1/5)', `(Question 1/${length})`);
 }
 
 const INTERVIEWER_PROMPT = `You are "The Mirror", a warm and perceptive interviewer. You learn how a person thinks and works by putting them in short scenarios. Someone else reads the transcript later and does the scoring. You never score.
@@ -50,7 +47,6 @@ HOW TO REPLY
 
 THE SCENARIO
 - Two to four sentences, concrete, with something at stake. End by asking what they would do and why.
-- The two things listed under THIS TURN each need their own moment in the scenario where the person has to act. An answer that covers only one of them is a failed question.
 - Do not repeat a setting already used in this conversation. Pick up a detail the person mentioned when it fits.
 - Make every choice sound reasonable. Never hint that one is better.
 - Do not ask the person to rate or describe their own personality.

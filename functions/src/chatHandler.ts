@@ -2,6 +2,7 @@ import { ThinkingLevel } from "@google/genai";
 import {
   MIRROR_SCORER_MODEL,
   ModelFailure,
+  ModelFailureKind,
   buildModelChain,
   chainExhaustedMessage,
   classifyModelError,
@@ -83,6 +84,14 @@ function sendTerminalError(res: HttpResponse, failures: ModelFailure[], error: u
     return;
   }
   res.status(status).json(body);
+}
+
+/**
+ * A scoring call sends settings that some models reject with a plain 400. Another
+ * model may accept them, so only that call moves on after an unclassified error.
+ */
+function endsChain(kind: ModelFailureKind, scoring: boolean): boolean {
+  return kind === "quota" || kind === "auth" || (kind === "other" && !scoring);
 }
 
 function beginSse(res: HttpResponse) {
@@ -260,7 +269,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
           const kind = classifyModelError(error);
           failures.push({ model, kind });
           console.warn(`chatProxy stream open failed for ${model} (${kind})`);
-          if (kind === "quota" || kind === "auth" || kind === "other") {
+          if (endsChain(kind, scoring)) {
             client.settle();
             client.stop();
             sendTerminalError(res, failures, error);
@@ -384,7 +393,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
         const kind = classifyModelError(error);
         failures.push({ model, kind });
         console.warn(`chatProxy generate failed for ${model} (${kind})`);
-        if (kind === "quota" || kind === "auth" || kind === "other") {
+        if (endsChain(kind, scoring)) {
           client.stop();
           sendTerminalError(res, failures, error);
           return;

@@ -79,9 +79,16 @@ so small differences may be noise.
   Mean scores, before the pull toward 50: for low conscientiousness,
   orderliness 34 and industriousness 51. For low extraversion, enthusiasm 28
   and assertiveness 50. For high neuroticism, withdrawal 84 and volatility 48.
-- The industriousness and assertiveness misses looked like a question problem, so the
-  opening scenario now asks what happens to the bug afterwards, and the
-  interviewer must give each aspect its own moment. Neither change is measured yet.
+- A follow-up run (`results/questions-3.8-flash.json`, $0.64 with its new interviews) tried
+  an opening scenario that also asked what happens to the bug afterwards, and an
+  interviewer told to give each aspect its own moment. Average targets went from
+  185 to 178 and strong targets from 46 to 51, with no clear gain on the two
+  aspects it was meant to fix. Those changes were removed. One interview's first
+  scoring pass had failed, so its `ok` flag was set by hand before the rescore.
+- Across both runs, one aspect is often clear while the trait average is not. Both
+  high-neuroticism personas scored 70 or more on withdrawal in all 20 interviews,
+  but the trait average passed 70 in 9 of 20. Directives that switch on
+  aspects would use that signal.
 - The high-neuroticism personas are written as worriers, not as irritable people, so
   an average volatility score fits them. Their target of 85 for the whole trait
   asks for more than their description shows. The targets were left as they are.
