@@ -7,7 +7,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ModuleId, OceanScores, Message, ComparisonMessage } from './types';
 import { aspectsFor } from './mirror/scorer';
-import { INITIAL_OCEAN, INITIAL_MIRROR_MESSAGE } from './constants';
+import { INITIAL_OCEAN } from './constants';
+import { welcomeMessage } from './mirror/interviewPlan';
+import { MIRROR_QUESTION_COUNT } from './mirror/interviewTurns';
 import { shouldPersistInterviewDraft } from './access/interviewDraft';
 import Mirror from './components/Mirror';
 import Tailor from './components/Tailor';
@@ -102,7 +104,7 @@ export default function App() {
   };
 
   const [mirrorMessages, setMirrorMessages] = useState<Message[]>([
-    { role: 'model', content: INITIAL_MIRROR_MESSAGE }
+    { role: 'model', content: welcomeMessage(MIRROR_QUESTION_COUNT) }
   ]);
   const [playgroundMessages, setPlaygroundMessages] = useState<ComparisonMessage[]>([]);
 
@@ -193,7 +195,7 @@ export default function App() {
         // Clean slate on disconnect / local guest mode
         setScores(null);
         setMirrorMessages([
-          { role: 'model', content: INITIAL_MIRROR_MESSAGE }
+          { role: 'model', content: welcomeMessage(MIRROR_QUESTION_COUNT) }
         ]);
         setPlaygroundMessages([]);
         setActiveModule('mirror');
@@ -354,7 +356,7 @@ export default function App() {
     }
     if (draftedRetake.current) return;
     draftedRetake.current = true;
-    setMirrorMessages([{ role: 'model', content: INITIAL_MIRROR_MESSAGE }]);
+    setMirrorMessages([{ role: 'model', content: welcomeMessage(MIRROR_QUESTION_COUNT) }]);
   }, [access?.inProgress, access?.interviewsCompleted]);
 
   useEffect(() => {

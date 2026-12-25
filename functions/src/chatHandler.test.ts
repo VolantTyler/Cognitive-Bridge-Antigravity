@@ -523,16 +523,18 @@ describe("handleJudge", () => {
   it("asks for JSON at temperature 0 only for a Mirror scoring call", async () => {
     const generateContent = vi.fn().mockResolvedValue({ text: "{}" });
     const ai = { models: { generateContent, generateContentStream: vi.fn() } } as GeminiClient;
-    const call = async (feature: string, scoring: unknown) => {
+    const call = async (feature: string, scoring: unknown, modelName?: string) => {
       const guard = vi.fn().mockResolvedValue({
         uid: "user-1", email: null, email_verified: false, feature, sessionId: null, reservationId: null,
       });
-      const body = { feature, scoring, messages: [{ role: "user", content: "answer" }] };
+      const body = { feature, scoring, modelName, messages: [{ role: "user", content: "answer" }] };
       await handleChat({ method: "POST", body }, mockRes(), { guard, ai, logUsage: vi.fn() });
       return generateContent.mock.lastCall?.[0].config;
     };
     expect(await call("mirror", true)).toMatchObject({ temperature: 0, responseMimeType: "application/json" });
     expect(await call("mirror", undefined)).not.toHaveProperty("temperature");
     expect(await call("bridge", true)).not.toHaveProperty("responseMimeType");
+    expect(await call("mirror", true, "gemini-3.8-flash")).toMatchObject({ thinkingConfig: { thinkingLevel: "LOW" } });
+    expect(await call("mirror", undefined, "gemini-3.8-flash")).not.toHaveProperty("thinkingConfig");
   });
 });

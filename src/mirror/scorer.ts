@@ -56,7 +56,7 @@ RULES
 - Use the 10 or 90 anchor when the person states it strongly, says it is how they always are, or shows it in more than one answer without a counterexample.
 - Being articulate, friendly or practical is not a reason to score higher.
 - Score each aspect separately. Do not let one aspect set another.
-- A quick hack to get through a deadline, with the cleanup left vague, is low orderliness. Wanting the demo to go ahead is not evidence of high industriousness.
+- A quick hack to get through a deadline, with the cleanup left vague, is low orderliness. Wanting something shown, submitted or over with is not evidence of high industriousness. Look for work carried through to a finished state.
 - Raising a problem in writing, in private or through someone else is not high assertiveness. Look for taking the lead with people.
 - Helping someone because of how they feel is compassion, not industriousness. Finishing work because of a personal standard is industriousness, not compassion.
 - Being blunt while keeping to the plan is low politeness. It does not lower industriousness or orderliness.

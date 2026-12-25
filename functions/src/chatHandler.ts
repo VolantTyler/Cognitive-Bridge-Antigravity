@@ -1,4 +1,6 @@
+import { ThinkingLevel } from "@google/genai";
 import {
+  MIRROR_SCORER_MODEL,
   ModelFailure,
   buildModelChain,
   chainExhaustedMessage,
@@ -28,7 +30,7 @@ export interface GenerateRequest {
   contents: Array<{ role?: string; parts: Array<{ text?: string }> }>;
   config: {
     systemInstruction?: unknown;
-    thinkingConfig?: { thinkingBudget: number };
+    thinkingConfig?: { thinkingBudget: number } | { thinkingLevel: ThinkingLevel };
     temperature?: number;
     responseMimeType?: string;
     abortSignal?: AbortSignal;
@@ -111,6 +113,7 @@ async function noteInterviewStarted(deps: ChatDeps, ctx: GuardContext) {
 }
 
 function generationConfig(
+  model: string,
   systemInstruction: unknown,
   decision: ThinkingDecision,
   scoring: boolean,
@@ -124,6 +127,9 @@ function generationConfig(
   if (abortSignal) config.abortSignal = abortSignal;
   if (decision.thinkingBudget !== undefined) {
     config.thinkingConfig = { thinkingBudget: decision.thinkingBudget };
+  } else if (scoring && model === MIRROR_SCORER_MODEL) {
+    // The level the scorer was measured at.
+    config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
   }
   return config;
 }
@@ -232,7 +238,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
           const responseStream = await deps.ai.models.generateContentStream({
             model,
             contents,
-            config: generationConfig(body.systemInstruction, decision, scoring, abort.signal),
+            config: generationConfig(model, body.systemInstruction, decision, scoring, abort.signal),
           });
           opened = {
             model,
@@ -353,7 +359,7 @@ export async function handleChat(req: ClosableRequest, res: HttpResponse, deps: 
         const response = await deps.ai.models.generateContent({
           model,
           contents,
-          config: generationConfig(body.systemInstruction, decision, scoring, abort.signal),
+          config: generationConfig(model, body.systemInstruction, decision, scoring, abort.signal),
         });
         responseText = response.text || "";
         activeModel = model;

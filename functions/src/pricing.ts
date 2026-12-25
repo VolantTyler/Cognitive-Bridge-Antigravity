@@ -26,7 +26,8 @@ export const PRICING: PricingTable = {
     "gemini-2.5-flash-lite": { inputPerMillionUsd: 0.1, outputPerMillionUsd: 0.4 },
     "gemini-3.5-flash": { inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6 },
     "gemini-3.1-pro-preview": { inputPerMillionUsd: 1.25, outputPerMillionUsd: 10 },
-    "gemini-3.8-flash": { inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6 },
+    // The price from 2027-01-01. Until then Google charges half.
+    "gemini-3.8-flash": { inputPerMillionUsd: 1.5, outputPerMillionUsd: 7.5 },
     "jev-latest": { inputPerMillionUsd: 0, outputPerMillionUsd: 0, perCallUsd: 0 },
   },
   default: { inputPerMillionUsd: 0.15, outputPerMillionUsd: 0.6 },

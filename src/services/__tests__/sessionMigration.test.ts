@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { INITIAL_MIRROR_MESSAGE } from '../../constants';
+import { welcomeMessage } from '../../mirror/interviewPlan';
 import { GuestSession, StoredSession, adoptGuestSession, sessionFromCloudData } from '../sessionMigration';
 
 const guest: GuestSession = {
@@ -90,7 +90,7 @@ describe('guest session migration', () => {
 });
 
 describe('sessionFromCloudData', () => {
-  const welcome = { role: 'model', content: INITIAL_MIRROR_MESSAGE };
+  const welcome = { role: 'model', content: welcomeMessage(5) };
 
   it('opens on the first scenario when no Mirror transcript was saved', () => {
     expect(sessionFromCloudData({ mirrorMessages: [] }).mirrorMessages).toEqual([welcome]);

@@ -202,6 +202,8 @@ describe('config', () => {
     const io = { env: {}, stdout: (m: string) => out.push(m), stderr: (m: string) => err.push(m) };
     expect(await main(['--dry-run'], io)).toBe(0);
     expect(out[0]).toContain('828 calls');
+    expect(await main(['--dry-run', '--skip-blind'], io)).toBe(0);
+    expect(out[1]).toContain('720 calls');
     expect(await main([], io)).toBe(1);
     expect(err[0]).toContain('OPENROUTER_API_KEY is not set');
   });

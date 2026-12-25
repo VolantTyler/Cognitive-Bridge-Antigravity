@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { INITIAL_MIRROR_MESSAGE } from "../constants";
+import { welcomeMessage } from "../mirror/interviewPlan";
+import { MIRROR_QUESTION_COUNT } from "../mirror/interviewTurns";
 import { ComparisonMessage, Message, ModuleId, OceanScores } from "../types";
 
 export interface GuestSession {
@@ -65,7 +66,7 @@ export function guestToStoredSession(guest: GuestSession): StoredSession {
  */
 export function withMirrorWelcome(messages: Message[]): Message[] {
   if (messages[0]?.role === "model") return messages;
-  return [{ role: "model", content: INITIAL_MIRROR_MESSAGE }, ...messages];
+  return [{ role: "model", content: welcomeMessage(MIRROR_QUESTION_COUNT) }, ...messages];
 }
 
 export function sessionFromCloudData(data: { [key: string]: unknown } | undefined): StoredSession {

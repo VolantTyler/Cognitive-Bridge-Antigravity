@@ -22,7 +22,7 @@ export interface DryRun {
 }
 
 /** No network. Assumes every call fills the output cap and that no call is retried. */
-export function estimateBaseline(config: BaselineConfig, personaCount = PERSONAS.length, probeCount = PROBES.length, rescoring = false): DryRun {
+export function estimateBaseline(config: BaselineConfig, personaCount = PERSONAS.length, probeCount = PROBES.length, rescoring = false, skipBlind = false): DryRun {
   const interviews = personaCount * config.interviewsPerPersona;
   const calls: Record<Role, number> = {
     persona: interviews * config.questionsPerInterview,
@@ -33,6 +33,7 @@ export function estimateBaseline(config: BaselineConfig, personaCount = PERSONAS
     judge: personaCount * probeCount,
   };
   if (rescoring) Object.assign(calls, { persona: 0, mirror: 0, bot: 0, judge: 0 });
+  if (skipBlind) Object.assign(calls, { bot: 0, judge: 0 });
   let upper = 0;
   for (const role of Object.keys(calls) as Role[]) {
     upper += calls[role] * costUsd(DRY_RUN_PROMPT_TOKENS, config.maxOutputTokens, config.models[role]);
@@ -66,11 +67,13 @@ export async function main(argv: string[], io?: Partial<MainIo>): Promise<number
   const report = (message: string) => stderr(redactSecret(message, secret));
   try {
     let dryRun = false;
+    let skipBlind = false;
     let recordedPath: string | null = null;
     let configPath = DEFAULT_BASELINE_CONFIG_PATH;
     for (let index = 0; index < argv.length; index += 1) {
       const arg = argv[index];
       if (arg === '--dry-run') dryRun = true;
+      else if (arg === '--skip-blind') skipBlind = true;
       else if (arg === '--config' || arg === '--rescore') {
         const value = argv[index + 1];
         if (!value) throw new ConfigError(`${arg} requires a file path`);
@@ -78,12 +81,12 @@ export async function main(argv: string[], io?: Partial<MainIo>): Promise<number
         else recordedPath = value;
         index += 1;
       } else {
-        throw new ConfigError('Usage: npm run baseline -- [--dry-run] [--config path] [--rescore results.json]\nReads OPENROUTER_API_KEY from the environment. --dry-run makes no network calls.');
+        throw new ConfigError('Usage: npm run baseline -- [--dry-run] [--skip-blind] [--config path] [--rescore results.json]\nReads OPENROUTER_API_KEY from the environment. --dry-run makes no network calls.');
       }
     }
     const config = loadBaselineConfig(configPath);
     if (dryRun) {
-      stdout(formatDryRun(estimateBaseline(config, PERSONAS.length, PROBES.length, recordedPath !== null), config));
+      stdout(formatDryRun(estimateBaseline(config, PERSONAS.length, PROBES.length, recordedPath !== null, skipBlind), config));
       return 0;
     }
     if (!secret.trim()) {
@@ -94,6 +97,7 @@ export async function main(argv: string[], io?: Partial<MainIo>): Promise<number
     const result = await runBaseline({
       config,
       client,
+      ...(skipBlind ? { probes: [] } : {}),
       ...(recordedPath ? { recorded: JSON.parse(fs.readFileSync(recordedPath, 'utf8')) as BaselineResult } : {}),
       logger: (level, message) => report(`[${level}] ${message}`),
     });

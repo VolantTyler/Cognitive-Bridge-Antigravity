@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Send, User, Bot, Sparkles, Brain, Loader2, ListTodo, ArrowRight } from 'lucide-react';
 import { Message, OceanScores } from '../types';
 import { chatWithGeminiStream } from '../services/gemini';
+import { MIRROR_SCORER_MODEL } from '../../functions/src/modelRouter';
 import {
   FULL_QUESTION_COUNT,
   MIRROR_QUESTION_COUNT,
@@ -105,7 +106,7 @@ async function scoreInterview(
     const stream = chatWithGeminiStream(
       transcript,
       SCORER_SYSTEM_PROMPT,
-      undefined,
+      MIRROR_SCORER_MODEL,
       'mirror',
       onFallback,
       undefined,

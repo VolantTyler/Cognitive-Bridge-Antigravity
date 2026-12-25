@@ -23,6 +23,8 @@ holds no interviews and skips the bots:
 
 ```bash
 npm run baseline -- --rescore scripts/baseline/results/baseline.json
+# New interviews and scores only, without the bot replies and the judge:
+npm run baseline -- --skip-blind
 ```
 
 `questionsPerInterview` is 5 (quick) or 10 (full).
@@ -58,6 +60,31 @@ error does not leak into the bot measure.
 - The judge is a model from a different family than the bots. The config
   loader refuses one from the same family.
 - Prices in `config.json` are snapshots. Check them before a live run.
+
+## Recorded scorer comparison: 2026-12-25
+
+Both runs rescore the interviews in `results/scoring-v2.json` with anchors at 25
+and 75. `results/anchors-flash-lite.json` cost $0.07 and
+`results/anchors-3.8-flash.json` cost $0.39, at the 2026 price. Each is one run,
+so small differences may be noise.
+
+| Measure | Flash-Lite, old anchors | Flash-Lite, new anchors | 3.8 Flash, new anchors |
+| --- | --- | --- | --- |
+| Matched the persona's design | 72% | 49% | 77% |
+| Average targets (50) in the right band | 179 of 220 | 88 of 220 | 185 of 220 |
+| Strong targets (15 or 85) in the right band | 36 of 80 | 58 of 80 | 46 of 80 |
+
+- The app now scores with Gemini 3.8 Flash.
+- 3.8 Flash misses strong targets mostly through one of a trait's two aspects.
+  Mean scores, before the pull toward 50: for low conscientiousness,
+  orderliness 34 and industriousness 51. For low extraversion, enthusiasm 28
+  and assertiveness 50. For high neuroticism, withdrawal 84 and volatility 48.
+- The industriousness and assertiveness misses looked like a question problem, so the
+  opening scenario now asks what happens to the bug afterwards, and the
+  interviewer must give each aspect its own moment. Neither change is measured yet.
+- The high-neuroticism personas are written as worriers, not as irritable people, so
+  an average volatility score fits them. Their target of 85 for the whole trait
+  asks for more than their description shows. The targets were left as they are.
 
 ## Recorded runs of the separate scorer: 2026-12-24
 

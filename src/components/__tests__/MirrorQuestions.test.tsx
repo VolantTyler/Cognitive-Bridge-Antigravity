@@ -101,6 +101,7 @@ describe('Mirror question gate', () => {
     expect(screen.queryByText(/ASPECT_PROFILE|JSON_SCORES|evidence/)).not.toBeInTheDocument();
     expect(chatWithGeminiStream).toHaveBeenCalledTimes(1);
     expect(chatWithGeminiStream.mock.calls[0][1]).toBe(SCORER_SYSTEM_PROMPT);
+    expect(chatWithGeminiStream.mock.calls[0][2]).toBe('gemini-3.8-flash');
     expect(chatWithGeminiStream.mock.calls[0][6]).toEqual({ turnIndex: last, isFinalTurn: true, scoring: true });
   });
 
