@@ -77,6 +77,41 @@ describe("server-only Firestore collections", () => {
   });
 });
 
+describe("feedback is write-only", () => {
+  const valid = () => ({
+    name: "Rules test user",
+    email: "valid-test@example.com",
+    message: "Rules test message",
+    createdAt: serverTimestamp(),
+  });
+
+  test("anyone can send valid feedback", async () => {
+    const anon = testEnv.unauthenticatedContext().firestore();
+    await assertSucceeds(setDoc(doc(anon, "feedback/valid"), valid()));
+  });
+
+  test("invalid feedback is refused", async () => {
+    const anon = testEnv.unauthenticatedContext().firestore();
+    await assertFails(setDoc(doc(anon, "feedback/missing"), { name: "No message", createdAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(anon, "feedback/email"), { ...valid(), email: "not-an-email" }));
+    await assertFails(setDoc(doc(anon, "feedback/extra"), { ...valid(), admin: true }));
+  });
+
+  test("nobody can read, change or delete feedback from the app", async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "feedback/saved"), valid());
+    });
+    const alice = testEnv.authenticatedContext("alice", {
+      email: "alice@example.com",
+      email_verified: true,
+    }).firestore();
+    const ref = doc(alice, "feedback/saved");
+    await assertFails(getDoc(ref));
+    await assertFails(updateDoc(ref, { message: "changed" }));
+    await assertFails(deleteDoc(ref));
+  });
+});
+
 describe("token_usage is display-only", () => {
   test("the owner can read their row and nobody can write one", async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {

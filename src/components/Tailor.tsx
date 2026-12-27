@@ -6,7 +6,8 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { OceanScores } from '../types';
-import { getActiveDirectives, generatePortableMetadata } from '../constants';
+import { alignmentDoc, shortAlignmentText, signalTitle } from '../handoff/alignmentDoc';
+import { profileSignals, type Signal } from '../handoff/signals';
 import { Brain, ArrowRight, Dna, Activity, Users, ShieldAlert, Heart, Copy, Check, FileCode } from 'lucide-react';
 import OceanCards from './OceanCards';
 import { RESULTS_HEADING, RESULTS_SUB } from '../constants/paywallCopy';
@@ -29,15 +30,67 @@ const TRAIT_CONFIG = {
   neuroticism: { label: 'Neuroticism', color: 'text-accent-red' },
 };
 
+type Destination = 'project' | 'custom' | 'agent';
+
+const DESTINATIONS: Record<Destination, { label: string; hint: string; short: boolean }> = {
+  project: {
+    label: 'A Claude project, custom GPT or Gemini Gem',
+    hint: 'Copies the full file. Paste it into the instructions box.',
+    short: false,
+  },
+  custom: {
+    label: 'Personal or custom instructions',
+    hint: 'Copies a short version, under 1,500 characters. Paste it into the custom instructions in your settings.',
+    short: true,
+  },
+  agent: {
+    label: 'A coding agent',
+    hint: 'Copies the full file. Save it as ALIGNMENT.md in your project and mention it in your agent instructions file.',
+    short: false,
+  },
+};
+
+interface DirectiveCard {
+  id: string;
+  title: string;
+  signal: Signal;
+}
+
+/** One card per aspect. A preset has only trait scores, so its cards are per trait. */
+function directiveCards(signals: Signal[], hasAspects: boolean): DirectiveCard[] {
+  if (hasAspects) return signals.map((signal) => ({ id: signal.key, title: signalTitle(signal), signal }));
+  const cards: DirectiveCard[] = [];
+  for (const signal of signals) {
+    if (cards.some((card) => card.id === signal.trait)) continue;
+    cards.push({
+      id: signal.trait,
+      title: `${signal.pole === 'high' ? 'High' : 'Low'} ${TRAIT_CONFIG[signal.trait].label}`,
+      signal,
+    });
+  }
+  return cards;
+}
+
+const INTENSITY_LABEL: Record<Signal['intensity'], string> = {
+  strong: 'Strong',
+  clear: 'Clear',
+  slight: 'Slight',
+};
+
 export default function Tailor({ scores, aspects = null, onNext }: TailorProps) {
   const [copied, setCopied] = useState(false);
   
-  const activeDirectives = getActiveDirectives(scores);
+  const [destination, setDestination] = useState<Destination>('project');
+  const [includeQuotes, setIncludeQuotes] = useState(false);
+  const signals = profileSignals(scores, aspects);
+  const cards = directiveCards(signals, aspects !== null);
+  const target = DESTINATIONS[destination];
   // Both above 70 for now. A better trigger later is the model's bleed_risk flag.
   const showBleedChip = scores.agreeableness > 70 && scores.conscientiousness > 70;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(generatePortableMetadata(scores));
+    const profile = { scores, aspects };
+    navigator.clipboard.writeText(target.short ? shortAlignmentText(profile) : alignmentDoc(profile, { includeQuotes }));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -97,17 +150,43 @@ export default function Tailor({ scores, aspects = null, onNext }: TailorProps) 
                   <FileCode className="w-4 h-4 text-status-brand" />
                   <span className="text-xs font-bold text-status-brand">ALIGNMENT.md Generator</span>
                </div>
-               <p className="text-[11px] text-text-secondary leading-relaxed italic">
-                 Click the export button above to copy a portable markdown snippet. You can paste this into ChatGPT, Claude, or any other AI to align that session with your Cognitive Bridge profile.
-               </p>
+               <label className="block text-xs text-text-secondary">
+                 Where will you use it?
+                 <select
+                   value={destination}
+                   onChange={(event) => setDestination(event.target.value as Destination)}
+                   className="mt-1 block w-full rounded border border-border-secondary bg-bg-surface px-2 py-1.5 text-sm text-text-primary"
+                 >
+                   {(Object.keys(DESTINATIONS) as Destination[]).map((key) => (
+                     <option key={key} value={key}>{DESTINATIONS[key].label}</option>
+                   ))}
+                 </select>
+               </label>
+               <p className="mt-2 text-xs text-text-secondary leading-relaxed">{target.hint}</p>
+               {aspects && !target.short && (
+                 <label className="mt-2 flex items-start gap-2 text-xs text-text-secondary">
+                   <input
+                     type="checkbox"
+                     checked={includeQuotes}
+                     onChange={(event) => setIncludeQuotes(event.target.checked)}
+                     className="mt-0.5"
+                   />
+                   Include short quotes from my interview
+                 </label>
+               )}
             </div>
 
             {aspects && <AspectPanel aspects={aspects} />}
 
-            {activeDirectives.length > 0 ? (
-              activeDirectives.map((d, i) => (
+            {cards.length > 0 && (
+              <p className="text-xs text-text-secondary">
+                What the file tells an AI about working with you. &ldquo;They&rdquo; means you.
+              </p>
+            )}
+            {cards.length > 0 ? (
+              cards.map(({ id, title, signal }, i) => (
                 <motion.div
-                  key={i}
+                  key={id}
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.1 }}
@@ -115,19 +194,22 @@ export default function Tailor({ scores, aspects = null, onNext }: TailorProps) 
                 >
                   <div className="flex items-center gap-2 mb-2 flex-wrap">
                     <span className={`text-[10px] px-2 py-0.5 rounded uppercase font-bold ${
-                      d.threshold === 'high' ? 'bg-orange-500/20 text-status-brand' : 'bg-blue-500/20 text-accent-blue'
+                      signal.pole === 'high' ? 'bg-orange-500/20 text-status-brand' : 'bg-blue-500/20 text-accent-blue'
                     }`}>
-                      {d.threshold === 'high' ? 'High' : 'Low'} {TRAIT_CONFIG[d.trait].label}
+                      {title}
                     </span>
-                    <StrategyBadge strategy={d.strategy} tooltipPlacement="above" />
+                    <span className="text-xs text-text-muted">{INTENSITY_LABEL[signal.intensity]}</span>
+                    {/* A trait card covers two aspects, which can differ in strategy. The score tile shows the trait's. */}
+                    {aspects && <StrategyBadge strategy={signal.entry.strategy} tooltipPlacement="above" />}
                   </div>
-                  <p className="text-sm text-text-secondary leading-relaxed italic">"{d.text}"</p>
+                  <p className="text-sm text-text-secondary leading-relaxed">{signal.entry.do[0]}</p>
+                  <p className="mt-1 text-xs text-text-muted leading-relaxed">{signal.entry.reason}</p>
                 </motion.div>
               ))
             ) : (
               <div className="p-8 border border-dashed border-border-secondary rounded-xl flex flex-col items-center justify-center text-center gap-3 opacity-50">
                 <ShieldAlert className="w-8 h-8" />
-                <p className="text-sm">No critical trait spikes detected. <br/>Default professional alignment active.</p>
+                <p className="text-sm">Nothing in your profile stands out strongly. <br/>Your file asks for a balanced, helpful style.</p>
               </div>
             )}
           </div>

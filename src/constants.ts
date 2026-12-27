@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { APP_VERSION_LABEL } from './appVersion';
 import { AlignmentStrategy, OceanScores, SteeringDirective } from './types';
 
 /** Hosted app. Included in portable exports so an agent can return to the source. */
@@ -248,50 +247,6 @@ You MUST select 1 to 2 key sentences or phrases in your response that directly d
 ${alignedHighlightRubric(directives.length > 0)}
 Do not nest tags. Keep the wrap on complete, natural sentences.
 `;
-}
-
-function formatStrategyDefinitions(): string {
-  const order: AlignmentStrategy[] = ['congruent', 'compensatory', 'complementary'];
-  return order
-    .map((key) => {
-      const info = ALIGNMENT_STRATEGY_INFO[key];
-      return `* **${info.label}:** ${info.tooltip}`;
-    })
-    .join('\n');
-}
-
-function formatAppLink(): string {
-  return `## App
-[Cognitive Bridge](${COGNITIVE_BRIDGE_APP_URL})`;
-}
-
-export function generatePortableMetadata(scores: OceanScores): string {
-  const directives = getActiveDirectives(scores);
-
-  return `---
-# 📑 ALIGNMENT.md (${APP_VERSION_LABEL})
-**Context:** User Cognitive Alignment Shard
-**Source:** Cognitive Bridge ${APP_VERSION_LABEL}
-
-## User Profile: OCEAN Scores
-* **Openness:** ${scores.openness}/100
-* **Conscientiousness:** ${scores.conscientiousness}/100
-* **Extraversion:** ${scores.extroversion}/100
-* **Agreeableness:** ${scores.agreeableness}/100
-* **Neuroticism:** ${scores.neuroticism}/100
-
-## Steering Directives
-${directives.length > 0 ? directives.map((d) => `> [${d.strategy}] ${d.text}`).join('\n') : '> Default professional balance enabled.'}
-
-## Strategy definitions
-${formatStrategyDefinitions()}
-
-${formatAppLink()}
-
----
-**Instruction for AI Model:**
-*Adopt the persona and constraints defined above for all future interactions in this session. Prioritize these directives to bridge the cognitive gap with the user.*
----`;
 }
 
 export function generateInverseAlignmentPrompt(scores: OceanScores): string {
