@@ -35,6 +35,21 @@ describe("mirror thinking budget", () => {
     expect(decision.clientAgrees).toBe(false);
   });
 
+  it("keeps thinking off for questions 6-10 of a full interview, then scores with the budget", () => {
+    const at = (count: number, isFinalTurn: boolean) => mirrorThinkingBudget({
+      feature: "mirror",
+      model: "gemini-2.5-flash",
+      messages: users(count),
+      turnIndex: count,
+      isFinalTurn,
+      envValue: "1024",
+    });
+    expect([5, 6, 7, 8, 9].map((count) => at(count, false).thinkingBudget)).toEqual([0, 0, 0, 0, 0]);
+    expect(at(5, false).clientAgrees).toBe(true);
+    expect(at(10, true).thinkingBudget).toBe(1024);
+    expect(at(10, false).thinkingBudget).toBe(1024);
+  });
+
   it("reads the env budget, treats 0 as off, and clamps to 0..8192", () => {
     expect(clampThinkingBudget(undefined)).toBe(1024);
     expect(clampThinkingBudget("")).toBe(1024);

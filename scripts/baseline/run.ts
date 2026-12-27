@@ -11,17 +11,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  INITIAL_MIRROR_MESSAGE,
-  MIRROR_SYSTEM_PROMPT,
   generateAlignmentPrompt,
   generateInverseAlignmentPrompt,
 } from '../../src/constants';
-import {
-  MIRROR_QUESTION_COUNT,
-  continuationInstruction,
-  parseScoreBlock,
-  stripJsonScores,
-} from '../../src/mirror/interviewTurns';
+import { interviewerPrompt, welcomeMessage } from '../../src/mirror/interviewPlan';
+import { visibleInterviewerText } from '../../src/mirror/interviewTurns';
+import { SCORER_SYSTEM_PROMPT, parseScorerReply, type AspectProfile, type ScoredInterview } from '../../src/mirror/scorer';
 import type { OceanScores } from '../../src/types';
 import { appendLedger, assertCanSpend, costUsd, createRunId } from '../benchmark/cost';
 import { HardStopError, usageFromError } from '../benchmark/errors';
@@ -44,7 +39,7 @@ import {
 } from './measures';
 import { PERSONAS, personaSystemPrompt, type Persona } from './personas';
 
-export const BASELINE_SCHEMA_VERSION = 1;
+export const BASELINE_SCHEMA_VERSION = 2;
 
 /** The product opens with the welcome. A leading user turn keeps the chat valid for every provider. */
 export const OPENING_USER_TURN = 'Please begin the interview.';
@@ -53,6 +48,8 @@ export interface InterviewResult {
   index: number;
   ok: boolean;
   scores: OceanScores | null;
+  /** Absent in results recorded before aspects existed. */
+  aspects?: AspectProfile | null;
   error: string | null;
   /** Mirror and persona turns, without the system prompt. */
   transcript: ChatMessage[];
@@ -87,7 +84,7 @@ export interface BaselineResult {
   generated_at: string;
   models: Record<Role, string>;
   judge_version: string | null;
-  counts: { personas: number; interviews_per_persona: number; spread_repeats: number; probes: number };
+  counts: { personas: number; interviews_per_persona: number; questions_per_interview: number; spread_repeats: number; probes: number };
   summary: {
     score_spread: SpreadSummary;
     band_agreement: BandSummary;
@@ -105,6 +102,8 @@ export interface RunOptions {
   client: ChatClient;
   personas?: Persona[];
   probes?: Probe[];
+  /** Score these recorded transcripts instead of holding new interviews. The bots are skipped. */
+  recorded?: BaselineResult;
   logger?: Logger;
   now?: () => Date;
   /** Test hook. Defaults to appending to config.paths.ledger. */
@@ -129,7 +128,7 @@ export function personaMessages(persona: Persona, transcript: ChatMessage[]): Ch
   return [{ role: 'system', content: personaSystemPrompt(persona) }, ...turns];
 }
 
-function mirrorMessages(transcript: ChatMessage[], system: string = MIRROR_SYSTEM_PROMPT): ChatMessage[] {
+function mirrorMessages(transcript: ChatMessage[], system: string): ChatMessage[] {
   return [{ role: 'system', content: system }, ...transcript];
 }
 
@@ -140,7 +139,7 @@ function describe(error: unknown): string {
 export async function runBaseline(options: RunOptions): Promise<BaselineResult> {
   const { config, client } = options;
   const personas = options.personas ?? PERSONAS;
-  const probes = options.probes ?? PROBES;
+  const probes = options.recorded ? [] : options.probes ?? PROBES;
   const log: Logger = options.logger ?? (() => undefined);
   const now = options.now ?? (() => new Date());
   const writeLedger = options.writeLedger ?? appendLedger;
@@ -191,39 +190,42 @@ export async function runBaseline(options: RunOptions): Promise<BaselineResult> 
     }
   }
 
-  /** The scoring turn. One retry when the reply has no usable JSON_SCORES block, as in the product. */
-  async function scoreTranscript(transcript: ChatMessage[], tag: string, repeat: number): Promise<OceanScores> {
+  /** The scoring turn. One retry when the reply cannot be read, as in the product. */
+  async function scoreTranscript(transcript: ChatMessage[], tag: string, repeat: number): Promise<ScoredInterview> {
+    // The opening turn is the harness's own, so it is not one of the person's answers.
+    const answers = transcript.filter((message) => message.content !== OPENING_USER_TURN);
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const reply = await call('mirror', mirrorMessages(transcript), tag, repeat);
-      const scores = parseScoreBlock(reply.content);
-      if (scores) return scores;
+      const reply = await call('scorer', mirrorMessages(transcript, SCORER_SYSTEM_PROMPT), tag, repeat);
+      const result = parseScorerReply(reply.content, answers);
+      if (result) return result;
     }
-    throw new Error('Mirror returned no usable JSON_SCORES block after one retry');
+    throw new Error('Scorer returned no usable profile after one retry');
   }
 
   async function interview(persona: Persona, index: number): Promise<InterviewResult> {
     const transcript: ChatMessage[] = [
       { role: 'user', content: OPENING_USER_TURN },
-      { role: 'assistant', content: INITIAL_MIRROR_MESSAGE },
+      { role: 'assistant', content: welcomeMessage(config.questionsPerInterview) },
     ];
     const tag = `${persona.id}:interview`;
+    if (options.recorded) {
+      const source = options.recorded.personas.find((item) => item.id === persona.id)?.interviews
+        .find((item) => item.index === index && item.ok);
+      if (!source) return { index, ok: false, scores: null, error: 'No finished recorded interview', transcript };
+      transcript.splice(0, transcript.length, ...source.transcript);
+    }
     try {
-      for (let answer = 1; answer <= MIRROR_QUESTION_COUNT; answer += 1) {
+      for (let answer = 1; !options.recorded && answer <= config.questionsPerInterview; answer += 1) {
         const reply = await call('persona', personaMessages(persona, transcript), `${persona.id}:answer-${answer}`, index);
         transcript.push({ role: 'user', content: reply.content.trim() });
-        if (answer === MIRROR_QUESTION_COUNT) break;
-        let question = (await call('mirror', mirrorMessages(transcript), tag, index)).content;
-        if (question.includes('JSON_SCORES:')) {
-          // Scored early. The product asks once more with the turn count spelled out.
-          const followSystem = `${MIRROR_SYSTEM_PROMPT}\n\n${continuationInstruction(answer)}`;
-          const followUp = (await call('mirror', mirrorMessages(transcript, followSystem), tag, index)).content;
-          question = followUp.includes('JSON_SCORES:') ? stripJsonScores(followUp) : followUp;
-        }
+        if (answer === config.questionsPerInterview) break;
+        const system = interviewerPrompt(answer + 1, config.questionsPerInterview);
+        const question = visibleInterviewerText((await call('mirror', mirrorMessages(transcript, system), tag, index)).content);
         if (!question.trim()) throw new Error(`Mirror asked no question after answer ${answer}`);
         transcript.push({ role: 'assistant', content: question.trim() });
       }
-      const scores = await scoreTranscript(transcript, `${persona.id}:score`, index);
-      return { index, ok: true, scores, error: null, transcript };
+      const { scores, aspects } = await scoreTranscript(transcript, `${persona.id}:score`, index);
+      return { index, ok: true, scores, aspects, error: null, transcript };
     } catch (error) {
       if (error instanceof HardStopError) throw error;
       log('warn', `${persona.id} interview ${index} failed: ${describe(error)}`);
@@ -282,7 +284,7 @@ export async function runBaseline(options: RunOptions): Promise<BaselineResult> 
       const repeats: OceanScores[] = [];
       for (let repeat = 1; repeat <= config.spreadRepeats; repeat += 1) {
         try {
-          repeats.push(await scoreTranscript(firstComplete.transcript, `${persona.id}:rescore`, repeat));
+          repeats.push((await scoreTranscript(firstComplete.transcript, `${persona.id}:rescore`, repeat)).scores);
         } catch (error) {
           if (error instanceof HardStopError) throw error;
           spreadFailures += 1;
@@ -316,6 +318,7 @@ export async function runBaseline(options: RunOptions): Promise<BaselineResult> 
     generated_at: now().toISOString(),
     models: {
       mirror: config.models.mirror.id,
+      scorer: config.models.scorer.id,
       bot: config.models.bot.id,
       persona: config.models.persona.id,
       judge: config.models.judge.id,
@@ -323,6 +326,7 @@ export async function runBaseline(options: RunOptions): Promise<BaselineResult> 
     judge_version: judgeVersion,
     counts: {
       personas: personas.length,
+      questions_per_interview: config.questionsPerInterview,
       interviews_per_persona: config.interviewsPerPersona,
       spread_repeats: config.spreadRepeats,
       probes: probes.length,

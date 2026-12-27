@@ -7,9 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { REPO_ROOT, resolveRepoPath } from '../benchmark/config';
 import { ConfigError } from '../benchmark/errors';
+import type { InterviewLength } from '../../src/mirror/interviewTurns';
 import { REASONING_EFFORTS, type PricedModel, type ReasoningEffort } from '../benchmark/types';
 
-export const ROLES = ['mirror', 'bot', 'persona', 'judge'] as const;
+export const ROLES = ['mirror', 'scorer', 'bot', 'persona', 'judge'] as const;
 export type Role = (typeof ROLES)[number];
 
 export interface BaselineConfig {
@@ -19,6 +20,7 @@ export interface BaselineConfig {
   temperature: Record<Role, number>;
   maxOutputTokens: number;
   reasoningEffort: ReasoningEffort;
+  questionsPerInterview: InterviewLength;
   interviewsPerPersona: number;
   spreadRepeats: number;
   hardStopUsd: number;
@@ -75,6 +77,10 @@ export function parseBaselineConfig(value: unknown): BaselineConfig {
   if (typeof effort !== 'string' || !(REASONING_EFFORTS as readonly string[]).includes(effort)) {
     throw new ConfigError(`reasoningEffort must be one of ${REASONING_EFFORTS.join(', ')}`);
   }
+  const questions = raw.questionsPerInterview;
+  if (questions !== 5 && questions !== 10) {
+    throw new ConfigError('questionsPerInterview must be 5 or 10');
+  }
   const paths = record(raw.paths, 'paths');
   return {
     run_label: text(raw.run_label, 'run_label'),
@@ -83,6 +89,7 @@ export function parseBaselineConfig(value: unknown): BaselineConfig {
     temperature,
     maxOutputTokens: positive(raw.maxOutputTokens, 'maxOutputTokens', true),
     reasoningEffort: effort as ReasoningEffort,
+    questionsPerInterview: questions,
     interviewsPerPersona: positive(raw.interviewsPerPersona, 'interviewsPerPersona', true),
     spreadRepeats: positive(raw.spreadRepeats, 'spreadRepeats', true),
     hardStopUsd: positive(raw.hardStopUsd, 'hardStopUsd'),

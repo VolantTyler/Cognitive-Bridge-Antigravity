@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ModuleId, OceanScores, Message, ComparisonMessage } from './types';
+import { aspectsFor } from './mirror/scorer';
 import { INITIAL_OCEAN, INITIAL_MIRROR_MESSAGE } from './constants';
 import { shouldPersistInterviewDraft } from './access/interviewDraft';
 import Mirror from './components/Mirror';
@@ -643,6 +644,7 @@ export default function App() {
               <div className="flex-1">
                 <Tailor
                   scores={scores}
+                  aspects={aspectsFor(scores, mirrorMessages)}
                   onNext={() => {
                     setActiveModule('playground');
                     saveToCloud(scores, mirrorMessages, playgroundMessages, 'playground');

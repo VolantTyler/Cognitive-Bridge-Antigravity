@@ -20,6 +20,12 @@ export const LIVE_GEMINI_MODELS = [
 
 export const DEFAULT_GEMINI_MODEL = LIVE_GEMINI_MODELS[0];
 
+/**
+ * Reads the finished interview. In the 2026-12-25 comparison it put more strong
+ * and average traits in the right range than gemini-2.5-flash-lite did.
+ */
+export const MIRROR_SCORER_MODEL = "gemini-3.8-flash";
+
 /** Ids a caller may request. Legacy ids are attempted once, then the live chain. */
 export const REQUESTABLE_GEMINI_MODELS = [
   ...LIVE_GEMINI_MODELS,

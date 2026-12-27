@@ -156,6 +156,11 @@ function unalignedHighlightRubric(hasMisalignmentDirectives: boolean): string {
 - Contrast briefly with balanced professional alignment.`;
 }
 
+/**
+ * The original one-call Mirror prompt. The app no longer uses it: see
+ * src/mirror/interviewPlan.ts and src/mirror/scorer.ts. The model benchmark
+ * and scripts/agent_eval.py still do, and its published tiers depend on it.
+ */
 export const MIRROR_SYSTEM_PROMPT = `
 You are "The Mirror", an adaptive personality diagnostic agent. 
 Your goal is to interview the user to determine their OCEAN (Big Five) personality traits.
