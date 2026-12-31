@@ -8,7 +8,7 @@ Cognitive Bridge is a single-page **Vite + React 19 + TypeScript** web app (an A
 There is one primary service: the Vite dev web app. A secondary Python script (`scripts/agent_eval.py` + `requirements.txt`) exists only for the CI "Psychometric Agent Evaluation" workflow and is not part of the local dev loop.
 
 ### Running / building / linting / testing
-- Dev server: `npm run dev` (serves on port 3000, host `0.0.0.0`).
+- Dev server: `npm run dev` (serves on port 3000, localhost only; use `npm run dev -- --host` only on a trusted network).
 - Lint: `npm run lint` (this is `tsc --noEmit`, a typecheck — there is no ESLint).
 - Build: `npm run build`.
 - Tests: `npm run test` (Vitest).
